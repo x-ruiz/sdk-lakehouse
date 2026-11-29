@@ -25,7 +25,7 @@ flowchart LR
     Yaml["table.yaml\ntype: DECIMAL(18,4)\ndescription"] ==>|"parse"| Parser["DataType.parse\ncase-insensitive · strict"]
     Parser ==> Model["ColumnModel\nname · DataType · nullable · description"]
     Model ==> Table["TableModel\n+ description"]
-    Table ==>|"IcebergTypeMapper"| Schema[("Iceberg schema\ndecimal(18,4) · field doc\ntable comment")]
+    Table ==>|"IcebergTypeMapper"| Schema[("Iceberg schema\ndecimal 18,4 · field doc\ntable comment")]
     Parser -.->|"bad type"| Err{"InvalidTableModelException"}
 
     classDef core fill:#2E1065,stroke:#A855F7,stroke-width:2px,color:#F5F3FF
