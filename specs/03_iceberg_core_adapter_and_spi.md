@@ -31,7 +31,7 @@
 - Deterministic offline unit tests using `InMemoryCatalog` and stubbed Iceberg `Catalog` failure scenarios.
 
 ### Non-Goals (Do Not Implement)
-- **No cloud-specific plugins:** `lakehouse-iceberg-aws` (MinIO/AWS REST) lives in Spec 04; `lakehouse-iceberg-gcp` (BigLake REST) lives in Spec 05.
+- **No cloud-specific plugins:** `lakehouse-iceberg-aws` (MinIO/AWS REST) and `lakehouse-iceberg-gcp` (BigLake REST) are out of scope for this spec.
 - **No catalog lifecycle registry or cached catalog instances:** Callers construct/close their own `Catalog` and pass it into managers.
 - **No `dropTable`, `tableExists`, `dropNamespace`, `alterTable`, or schema evolution:** Pure idempotent `CREATE IF NOT EXISTS` no-op semantics only.
 - **No multi-column partitioning, partition transforms, custom properties propagation, or Spark SQL execution:** Native Apache Iceberg Java Catalog API only.

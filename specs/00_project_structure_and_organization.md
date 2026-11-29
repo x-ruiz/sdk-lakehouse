@@ -7,7 +7,6 @@
 | **Component** | `sdk.lakehouse` (Multi-Module Maven Reactor) |
 | **Stack** | Java 17 · Maven Multi-Module · JUnit 5 · ServiceLoader SPI |
 | **Archetype / Tier** | Software Library Contract (Architecture & Structural Governance) · Mini-Spec (`12 REQs`, `8 TCs`) |
-| **Downstream** | [Spec 01](./01_lakehouse_core_domain_models.md), [Spec 02](./02_lakehouse_core_managers_and_yaml.md), [Spec 03](./03_iceberg_core_adapter_and_spi.md), [Spec 04](./04_iceberg_aws_plugin.md), [Spec 05](./05_iceberg_gcp_biglake_plugin.md) |
 
 ---
 
@@ -145,11 +144,8 @@ sdk_lakehouse/
 │   └── 01_<plan_name>.md                    # Sequential implementation plans
 ├── specs/
 │   ├── 00_project_structure_and_organization.md  # Cross-cutting architecture spec
-│   ├── 01_lakehouse_core_domain_models.md        # Core immutable domain models & exceptions
-│   ├── 02_lakehouse_core_managers_and_yaml.md    # Template-Method managers & YAML parsing
-│   ├── 03_iceberg_core_adapter_and_spi.md        # Cloud-agnostic Iceberg adapter & catalog SPI
-│   ├── 04_iceberg_aws_plugin.md                  # AWS / MinIO SPI plugin module
-│   └── 05_iceberg_gcp_biglake_plugin.md          # GCP BigLake SPI plugin + Iceberg 1.10.1 upgrade
+│   ├── README.md                                 # Living spec index & status
+│   └── NN_<feature>.md                           # Sequential feature specs
 ├── lakehouse-core/                          # Pure Java 17 engine-agnostic contracts
 │   ├── pom.xml
 │   └── src/
@@ -269,7 +265,7 @@ Base package: `x.ruiz.playground.data.engineering.lakehouse.<engine>`.
 
 | Case | Scenario | Pass Condition |
 | :--- | :--- | :--- |
-| `TC-001` (`REQ-02`, `REQ-12`) | Spec & plan directory hierarchy | Root `specs/` contains `00_project_structure_and_organization.md` and sequential feature specs (`01_*` through `05_*`), and root `plans/` houses sequential implementation plans. |
+| `TC-001` (`REQ-02`, `REQ-12`) | Spec & plan directory hierarchy | Root `specs/` contains `00_project_structure_and_organization.md` and sequential feature specs (`NN_*`), and root `plans/` houses sequential implementation plans. |
 | `TC-002` (`REQ-03`) | Zero root-package stragglers in `lakehouse-core` | Listing `.java` files under `lakehouse-core/src/main/java` shows zero files directly in `...lakehouse.core`; every production type lives in `.model`, `.manager`, or `.exception`. |
 | `TC-003` (`REQ-04`) | Sealed hierarchy co-location | `LakehouseModel`, `CatalogModel`, `NamespaceModel`, `TableModel`, `ColumnModel`, and `ColumnType` all reside in `...lakehouse.core.model` and compile cleanly on Java 17. |
 | `TC-004` (`REQ-01`, `REQ-08`) | Package & module dependency hygiene | `lakehouse-core/pom.xml` and sources contain zero Iceberg/Spark dependencies; `...core.model` and `...core.exception` never import `...core.manager`. |

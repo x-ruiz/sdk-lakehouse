@@ -33,7 +33,7 @@ Engine adapter modules (`lakehouse-iceberg`, future Delta/BigLake adapters) must
 ### Non-Goals (Do Not Implement)
 - **No public YAML parser API or public `createTable(TableModel)` / `createNamespace(NamespaceModel)` entry points:** Callers interact strictly via `Path` methods (plus `namespaceExists(NamespaceModel)`).
 - **No `CatalogManager` or catalog YAML format:** Catalogs are provisioned externally by platform infrastructure—never via declarative YAML and never auto-created.
-- **No engine implementations:** `IcebergTableManager` / `IcebergNamespaceManager` live in Spec 03.
+- **No engine implementations:** `IcebergTableManager` / `IcebergNamespaceManager` are out of scope for this spec.
 - **No Protobuf/gRPC parsing yet:** Deferred to a future spec.
 - **No `dropTable`, `tableExists`, `dropNamespace`, `alterTable`, or schema evolution:** Pure idempotent `CREATE IF NOT EXISTS` semantics only.
 

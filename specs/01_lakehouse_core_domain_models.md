@@ -30,7 +30,7 @@
 - Cleanup of `lakehouse-core`: replace legacy `Column` / `ColumnDefinition` with `ColumnModel`, and remove unused `spark-sql_2.12` from `lakehouse-core/pom.xml`.
 
 ### Non-Goals (Do Not Implement)
-- **No Template-Method managers or YAML parsing:** `TableManager`, `NamespaceManager`, and encapsulated YAML parsing live in Spec 02.
+- **No Template-Method managers or YAML parsing:** `TableManager`, `NamespaceManager`, and encapsulated YAML parsing are out of scope for this spec.
 - **No catalog/namespace property maps:** `CatalogModel` and `NamespaceModel` remain pure identity contracts; engine connection/storage properties belong in engine modules.
 - **No parameterized or nested column types yet:** `DECIMAL(p, s)`, `ARRAY<T>`, `MAP<K, V>`, and `STRUCT<...>` are deferred.
 - **No partition transforms or multi-column partitioning:** Only an optional single identity `partitionColumn`.
