@@ -22,7 +22,7 @@ The table model can't express the column types Bronze data needs: every `DECIMAL
 ```mermaid
 %%{init: {"theme": "base", "themeCSS": "svg { background-color: #09090B !important; border-radius: 8px; }", "themeVariables": {"darkMode": true, "background": "#09090B", "mainBkg": "#18181B", "textColor": "#F4F4F5", "primaryColor": "#18181B", "primaryTextColor": "#F4F4F5", "primaryBorderColor": "#7C3AED", "lineColor": "#A855F7", "secondaryColor": "#16141F", "tertiaryColor": "#0F0F14", "edgeLabelBackground": "#18181B", "clusterBkg": "#0F0F14", "clusterBorder": "#52525B", "titleColor": "#D8B4FE", "fontFamily": "Inter, ui-sans-serif, system-ui, -apple-system, sans-serif", "fontSize": "13px"}, "flowchart": {"curve": "basis", "nodeSpacing": 42, "rankSpacing": 56, "padding": 14}}}%%
 flowchart LR
-    Yaml["table.yaml\ntype: DECIMAL(18,4)\ndescription"] ==>|"parse"| Parser["DataType.parse\ncase-insensitive · strict"]
+    Yaml["table.yaml\ntype: DECIMAL 18,4\ndescription"] ==>|"parse"| Parser["DataType.parse\ncase-insensitive · strict"]
     Parser ==> Model["ColumnModel\nname · DataType · nullable · description"]
     Model ==> Table["TableModel\n+ description"]
     Table ==>|"IcebergTypeMapper"| Schema[("Iceberg schema\ndecimal 18,4 · field doc\ntable comment")]
