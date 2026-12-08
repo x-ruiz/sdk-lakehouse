@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Status** | `Implemented` |
+| **Status** | `Draft (Pending Approval)` |
 | **Owner** | Xavier Ruiz |
 | **Component** | `lakehouse-core` (`...core.model`, `...core.manager`) · `lakehouse-iceberg` (type mapping) |
 | **Stack** | Java 17 · Jackson YAML · Apache Iceberg · JUnit 5 |
