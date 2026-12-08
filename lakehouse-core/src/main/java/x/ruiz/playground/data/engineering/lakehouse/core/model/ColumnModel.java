@@ -30,7 +30,7 @@ public record ColumnModel(String name, DataType type, boolean nullable, String d
     }
 
     /**
-     * Creates an undocumented column.
+     * Creates a column model without a description (equivalent to passing {@code null} for it).
      *
      * @param name     validated column identifier
      * @param type     non-null {@link DataType}

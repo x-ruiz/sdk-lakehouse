@@ -30,7 +30,7 @@ public record TableModel(
 ) implements LakehouseModel {
 
     /**
-     * Creates an undocumented table.
+     * Creates a table model without a description (equivalent to passing {@code null} for it).
      *
      * @param namespace       non-null owning namespace specification
      * @param name            validated table identifier
