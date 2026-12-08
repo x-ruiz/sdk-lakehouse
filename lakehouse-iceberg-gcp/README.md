@@ -5,7 +5,7 @@ Thin `ServiceLoader` plugin module adding **Google Cloud BigLake Iceberg REST Ca
 - **SPI Provider:** `x.ruiz.playground.data.engineering.lakehouse.iceberg.gcp.GcpBigLakeCatalogProvider`
 - **Registered In:** `src/main/resources/META-INF/services/x.ruiz.playground.data.engineering.lakehouse.iceberg.catalog.IcebergCatalogProvider`
 - **Iceberg Dependencies:** `iceberg-gcp` + `iceberg-gcp-bundle` (`GCSFileIO` + native `GoogleAuthManager`)
-- **Spec:** [specs/sdk_lakehouse/05_iceberg_gcp_biglake_plugin.md](../../../specs/sdk_lakehouse/05_iceberg_gcp_biglake_plugin.md)
+- **Spec:** [../specs/03_iceberg_gcp_biglake_plugin.md](../specs/03_iceberg_gcp_biglake_plugin.md)
 
 ---
 

@@ -37,7 +37,7 @@ The unit suite needs no Docker or cloud credentials; ITs are opt-in. The `Makefi
 
 ## Specs & conventions
 
-- Specs live at the monorepo root in `../../specs/sdk_lakehouse/NN_*.md` (one subdirectory per project, which the SDD PR reviewer scans); `../../specs/sdk_lakehouse/README.md` holds the generated index and roadmap (the index block may lag behind spec files, so list the directory for the truth). Specs are decision records: contracts only, no application code blocks, one Obsidian Violet Mermaid diagram; `Implemented` specs are frozen and changed by a new spec that declares `Supersedes`.
+- Specs are in `specs/NN_*.md`; `specs/README.md` holds the generated index and roadmap (the index block may lag behind spec files, so list the directory for the truth). Specs are decision records: contracts only, no application code blocks, one Obsidian Violet Mermaid diagram; `Implemented` specs are frozen and changed by a new spec that declares `Supersedes`.
 - Spec-backed work uses `spec-driven-implementation`; drafting and diff review use `spec-driven-development`. In SDD mode the user writes the implementation and tests; don't write them unless asked.
 - Branches off `main` (`feat|fix|chore|docs|spec/<slug>`); the repo has also used `develop`. GitHub writes go through `gh-bot claude …`; never auto-merge.
 - Ignore stray `* 2.*` duplicate files (sync copies); don't edit or commit them. `warehouse/` is local sandbox data.
