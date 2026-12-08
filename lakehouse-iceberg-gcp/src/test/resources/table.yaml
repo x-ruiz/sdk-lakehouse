@@ -9,6 +9,6 @@ columns:
     type: BIGINT
     nullable: false
   - name: amount
-    type: DECIMAL
+    type: DECIMAL(38,9)
     nullable: true
 partitionColumn: date

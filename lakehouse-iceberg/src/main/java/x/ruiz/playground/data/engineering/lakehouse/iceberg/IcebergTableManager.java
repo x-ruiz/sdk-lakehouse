@@ -18,6 +18,8 @@ import x.ruiz.playground.data.engineering.lakehouse.core.manager.TableManager;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.CatalogModel;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.TableModel;
 
+import java.util.Map;
+
 /**
  * Cloud-agnostic Apache Iceberg implementation of {@link TableManager} backed by a single
  * platform-provisioned Iceberg {@link Catalog}.
@@ -72,7 +74,10 @@ public final class IcebergTableManager extends TableManager {
             }
             Schema schema = IcebergTypeMapper.toIcebergSchema(model.columns());
             PartitionSpec partitionSpec = IcebergTypeMapper.toPartitionSpec(schema, model);
-            catalog.createTable(tableId, schema, partitionSpec);
+            Map<String, String> properties = model.description() == null
+                    ? Map.of()
+                    : Map.of("comment", model.description());
+            catalog.createTable(tableId, schema, partitionSpec, properties);
             LOGGER.info("Created Iceberg table: {}", model.fullyQualifiedName());
         } catch (AlreadyExistsException e) {
             LOGGER.info("Table created concurrently (idempotent no-op): {}", model.fullyQualifiedName());

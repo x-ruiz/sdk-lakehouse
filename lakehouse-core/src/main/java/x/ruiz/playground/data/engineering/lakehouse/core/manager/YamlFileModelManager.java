@@ -5,10 +5,11 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import x.ruiz.playground.data.engineering.lakehouse.core.exception.InvalidTableModelException;
 import x.ruiz.playground.data.engineering.lakehouse.core.exception.ModelParseException;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.CatalogModel;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.ColumnModel;
-import x.ruiz.playground.data.engineering.lakehouse.core.model.ColumnType;
+import x.ruiz.playground.data.engineering.lakehouse.core.model.DataType;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.NamespaceModel;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.TableModel;
 
@@ -113,19 +114,30 @@ final class YamlFileModelManager implements FileModelManager {
                     columns.add(null);
                 } else {
                     boolean nullable = columnDto.nullable() == null || columnDto.nullable();
-                    ColumnType columnType = ColumnType.fromString(columnDto.type());
-                    columns.add(new ColumnModel(columnDto.name(), columnType, nullable));
+                    columns.add(new ColumnModel(
+                            columnDto.name(), parseType(columnDto), nullable, columnDto.description()));
                 }
             }
         }
 
-        return new TableModel(namespaceModel, dto.tableName(), columns, dto.partitionColumn());
+        return new TableModel(
+                namespaceModel, dto.tableName(), dto.description(), columns, dto.partitionColumn());
+    }
+
+    private static DataType parseType(YamlColumnDto columnDto) {
+        try {
+            return DataType.parse(columnDto.type());
+        } catch (InvalidTableModelException e) {
+            throw new InvalidTableModelException(
+                    "Invalid type for column '" + columnDto.name() + "': " + e.getMessage(), e);
+        }
     }
 
     private record YamlTableDto(
             String catalog,
             String namespace,
             String tableName,
+            String description,
             List<YamlColumnDto> columns,
             String partitionColumn
     ) {}
@@ -133,7 +145,8 @@ final class YamlFileModelManager implements FileModelManager {
     private record YamlColumnDto(
             String name,
             String type,
-            Boolean nullable
+            Boolean nullable,
+            String description
     ) {}
 
     private record YamlNamespaceDto(

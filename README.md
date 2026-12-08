@@ -135,6 +135,7 @@ namespace: market_data
 catalog: data_lake
 namespace: market_data
 tableName: transactions
+description: Settled transactions.
 columns:
   - name: date
     type: DATE
@@ -142,13 +143,14 @@ columns:
   - name: id
     type: BIGINT
     nullable: false
+    description: Unique transaction id.
   - name: amount
-    type: DECIMAL
+    type: DECIMAL(18,4)
     nullable: true
 partitionColumn: date
 ```
 
-*Supported canonical types:* `STRING`, `INT`, `BIGINT`, `DOUBLE`, `BOOLEAN`, `DATE`, `TIMESTAMP` (Iceberg `timestamptz`), `DECIMAL` (Iceberg `DECIMAL(38, 9)`). Omitted `nullable` defaults to `true`; omitted `partitionColumn` creates an unpartitioned table.
+*Supported types:* `STRING`, `INT`, `BIGINT`, `FLOAT`, `DOUBLE`, `DECIMAL(p,s)` (required, `1 ≤ p ≤ 38`, `0 ≤ s ≤ p`), `BOOLEAN`, `DATE`, `TIME`, `TIMESTAMP` (Iceberg `timestamptz`), `TIMESTAMP_NTZ` (Iceberg `timestamp`), `BINARY`, `UUID`. Optional table and column `description` (1–1024 characters) become the Iceberg `comment` table property and field doc. Omitted `nullable` defaults to `true`; omitted `partitionColumn` creates an unpartitioned table.
 
 ---
 
@@ -199,3 +201,11 @@ mvn test -pl lakehouse-iceberg-gcp -am \
 - [specs/03_iceberg_core_adapter_and_spi.md](specs/03_iceberg_core_adapter_and_spi.md) — Cloud-agnostic Iceberg adapter, `ServiceLoader` catalog SPI, and built-in providers.
 - [specs/04_iceberg_aws_plugin.md](specs/04_iceberg_aws_plugin.md) — Thin `lakehouse-iceberg-aws` SPI plugin (`local_minio`, `aws_rest`) and opt-in Docker IT.
 - [specs/05_iceberg_gcp_biglake_plugin.md](specs/05_iceberg_gcp_biglake_plugin.md) — Thin `lakehouse-iceberg-gcp` BigLake REST SPI plugin (`GCSFileIO` + `GoogleAuthManager`) and Iceberg `1.10.1` upgrade.
+
+---
+
+## Changelog
+
+| Date | Change | Scope / Details |
+| :--- | :--- | :--- |
+| `2026-12-07` | **Parameterized column types and descriptions** | Added `FLOAT`, `TIME`, `TIMESTAMP_NTZ`, `BINARY`, `UUID`, required `DECIMAL(p,s)` (bare `DECIMAL` is now rejected, breaking), and optional table/column descriptions mapped to Iceberg; `Spec 06`. |

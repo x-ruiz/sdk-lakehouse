@@ -9,7 +9,7 @@ import x.ruiz.playground.data.engineering.lakehouse.core.exception.InvalidTableM
 import x.ruiz.playground.data.engineering.lakehouse.core.exception.ModelParseException;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.CatalogModel;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.ColumnModel;
-import x.ruiz.playground.data.engineering.lakehouse.core.model.ColumnType;
+import x.ruiz.playground.data.engineering.lakehouse.core.model.DataType;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.NamespaceModel;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.TableModel;
 
@@ -48,9 +48,9 @@ class YamlFileModelManagerTest {
         assertThat(spec.partitionColumn()).isEqualTo("date");
         assertThat(spec.partitionColumnOptional()).contains("date");
         assertThat(spec.columns()).containsExactly(
-                new ColumnModel("date", ColumnType.DATE, false),
-                new ColumnModel("id", ColumnType.BIGINT, false),
-                new ColumnModel("amount", ColumnType.DECIMAL, true)
+                new ColumnModel("date", DataType.parse("DATE"), false),
+                new ColumnModel("id", DataType.parse("BIGINT"), false),
+                new ColumnModel("amount", DataType.parse("DECIMAL(38,9)"), true)
         );
     }
 
@@ -74,8 +74,8 @@ class YamlFileModelManagerTest {
         assertThat(spec.isPartitioned()).isFalse();
         assertThat(spec.partitionColumnOptional()).isEmpty();
         assertThat(spec.columns()).containsExactly(
-                new ColumnModel("symbol", ColumnType.STRING, true),
-                new ColumnModel("price", ColumnType.DOUBLE, false)
+                new ColumnModel("symbol", DataType.parse("STRING"), true),
+                new ColumnModel("price", DataType.parse("DOUBLE"), false)
         );
     }
 
@@ -96,8 +96,8 @@ class YamlFileModelManagerTest {
         TableModel spec = fileModelManager.parseTable(yaml);
 
         assertThat(spec.columns()).containsExactly(
-                new ColumnModel("event_date", ColumnType.DATE, true),
-                new ColumnModel("event_id", ColumnType.BIGINT, true)
+                new ColumnModel("event_date", DataType.parse("DATE"), true),
+                new ColumnModel("event_id", DataType.parse("BIGINT"), true)
         );
     }
 
@@ -291,6 +291,69 @@ class YamlFileModelManagerTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void tc004ParsesTypedColumnsAndDescriptions(@TempDir Path tempDir) throws IOException {
+        Path yaml = tempDir.resolve("described.yaml");
+        Files.writeString(yaml, """
+                catalog: bronze
+                namespace: financial_market_data
+                tableName: daily_prices
+                description: End-of-day price and volume per listed security.
+                columns:
+                  - name: ticker
+                    type: STRING
+                    nullable: false
+                    description: Exchange ticker symbol.
+                  - name: close_price
+                    type: DECIMAL(18,4)
+                  - name: market_open_local
+                    type: TIMESTAMP_NTZ
+                """);
+
+        TableModel spec = fileModelManager.parseTable(yaml);
+
+        assertThat(spec.description()).isEqualTo("End-of-day price and volume per listed security.");
+        assertThat(spec.columns()).containsExactly(
+                new ColumnModel("ticker", DataType.parse("STRING"), false, "Exchange ticker symbol."),
+                new ColumnModel("close_price", DataType.parse("DECIMAL(18,4)"), true),
+                new ColumnModel("market_open_local", DataType.parse("TIMESTAMP_NTZ"), true)
+        );
+    }
+
+    @Test
+    void tc002RejectsBareDecimalNamingTheColumn(@TempDir Path tempDir) throws IOException {
+        Path yaml = tempDir.resolve("bare_decimal.yaml");
+        Files.writeString(yaml, """
+                catalog: bronze
+                namespace: ns
+                tableName: t
+                columns:
+                  - name: amount
+                    type: DECIMAL
+                """);
+
+        assertThatThrownBy(() -> fileModelManager.parseTable(yaml))
+                .isInstanceOf(InvalidTableModelException.class)
+                .hasMessageContaining("amount");
+    }
+
+    @Test
+    void tc005RejectsBlankTableDescription(@TempDir Path tempDir) throws IOException {
+        Path yaml = tempDir.resolve("blank_description.yaml");
+        Files.writeString(yaml, """
+                catalog: bronze
+                namespace: ns
+                tableName: t
+                description: "   "
+                columns:
+                  - name: id
+                    type: INT
+                """);
+
+        assertThatThrownBy(() -> fileModelManager.parseTable(yaml))
+                .isInstanceOf(InvalidTableModelException.class);
     }
 
     private static Path resourcePath(String resource) throws URISyntaxException {

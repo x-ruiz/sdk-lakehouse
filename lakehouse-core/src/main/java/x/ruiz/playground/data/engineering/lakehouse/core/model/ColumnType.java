@@ -17,16 +17,26 @@ public enum ColumnType {
     INT,
     /** 64-bit signed integer. */
     BIGINT,
+    /** 32-bit IEEE 754 floating-point number. */
+    FLOAT,
     /** 64-bit IEEE 754 floating-point number. */
     DOUBLE,
+    /** Fixed-point exact decimal number; always parameterized as {@code DECIMAL(p,s)} via {@link DataType}. */
+    DECIMAL,
     /** Logical true/false value. */
     BOOLEAN,
     /** Calendar date without time-of-day or timezone. */
     DATE,
-    /** Point-in-time timestamp. */
+    /** Time of day with microsecond precision and no timezone. */
+    TIME,
+    /** UTC instant: a point in time with microsecond precision, stored with a timezone. */
     TIMESTAMP,
-    /** Fixed-point exact decimal number (default precision/scale defined by engine adapters). */
-    DECIMAL;
+    /** Wall-clock timestamp with microsecond precision and no timezone. */
+    TIMESTAMP_NTZ,
+    /** Variable-length binary data. */
+    BINARY,
+    /** Universally unique identifier (128-bit). */
+    UUID;
 
     /**
      * Parses a raw column type string case-insensitively after trimming surrounding whitespace.

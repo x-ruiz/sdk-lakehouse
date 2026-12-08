@@ -17,15 +17,30 @@ import java.util.Optional;
  *
  * @param namespace       non-null owning namespace specification
  * @param name            validated table identifier matching {@link LakehouseModel#VALID_IDENTIFIER}
+ * @param description     optional documentation, 1 to 1024 non-blank characters, or {@code null}
  * @param columns         non-empty list of unique, non-null {@link ColumnModel} definitions
  * @param partitionColumn optional identity partition column name ({@code null} for unpartitioned tables)
  */
 public record TableModel(
         NamespaceModel namespace,
         String name,
+        String description,
         List<ColumnModel> columns,
         String partitionColumn
 ) implements LakehouseModel {
+
+    /**
+     * Creates an undocumented table.
+     *
+     * @param namespace       non-null owning namespace specification
+     * @param name            validated table identifier
+     * @param columns         non-empty list of unique, non-null {@link ColumnModel} definitions
+     * @param partitionColumn optional identity partition column name ({@code null} for unpartitioned tables)
+     */
+    public TableModel(
+            NamespaceModel namespace, String name, List<ColumnModel> columns, String partitionColumn) {
+        this(namespace, name, null, columns, partitionColumn);
+    }
 
     /**
      * Validates table composition, column uniqueness, and optional partition column membership,
@@ -38,6 +53,7 @@ public record TableModel(
             throw new InvalidTableModelException("Namespace model must not be null");
         }
         LakehouseModel.validateIdentifier("tableName", name, InvalidTableModelException::new);
+        Descriptions.validate("table '" + name + "'", description);
 
         if (columns == null || columns.isEmpty()) {
             throw new InvalidTableModelException("Table must define at least one column");

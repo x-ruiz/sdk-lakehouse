@@ -9,7 +9,7 @@ import org.apache.iceberg.types.Types;
 import org.junit.jupiter.api.Test;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.CatalogModel;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.ColumnModel;
-import x.ruiz.playground.data.engineering.lakehouse.core.model.ColumnType;
+import x.ruiz.playground.data.engineering.lakehouse.core.model.DataType;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.NamespaceModel;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.TableModel;
 
@@ -25,14 +25,14 @@ class IcebergTypeMapperTest {
         CatalogModel catalog = new CatalogModel("data_lake");
         NamespaceModel namespace = new NamespaceModel(catalog, "market_data");
         List<ColumnModel> columns = List.of(
-                new ColumnModel("c_string", ColumnType.STRING, false),
-                new ColumnModel("c_int", ColumnType.INT, true),
-                new ColumnModel("c_bigint", ColumnType.BIGINT, false),
-                new ColumnModel("c_double", ColumnType.DOUBLE, true),
-                new ColumnModel("c_boolean", ColumnType.BOOLEAN, false),
-                new ColumnModel("c_date", ColumnType.DATE, false),
-                new ColumnModel("c_timestamp", ColumnType.TIMESTAMP, true),
-                new ColumnModel("c_decimal", ColumnType.DECIMAL, true)
+                new ColumnModel("c_string", DataType.parse("STRING"), false),
+                new ColumnModel("c_int", DataType.parse("INT"), true),
+                new ColumnModel("c_bigint", DataType.parse("BIGINT"), false),
+                new ColumnModel("c_double", DataType.parse("DOUBLE"), true),
+                new ColumnModel("c_boolean", DataType.parse("BOOLEAN"), false),
+                new ColumnModel("c_date", DataType.parse("DATE"), false),
+                new ColumnModel("c_timestamp", DataType.parse("TIMESTAMP"), true),
+                new ColumnModel("c_decimal", DataType.parse("DECIMAL(38,9)"), true)
         );
         TableModel partitionedTable = new TableModel(namespace, "all_types", columns, "c_date");
         TableModel unpartitionedTable = new TableModel(namespace, "unpartitioned", columns, null);
@@ -62,6 +62,40 @@ class IcebergTypeMapperTest {
         assertThat(IcebergTypeMapper.toIcebergNamespace(namespace)).isEqualTo(Namespace.of("market_data"));
         assertThat(IcebergTypeMapper.toIcebergTableIdentifier(partitionedTable))
                 .isEqualTo(TableIdentifier.of(Namespace.of("market_data"), "all_types"));
+    }
+
+    @Test
+    void tc006MapsEveryKindAndParameterizedDecimal() {
+        assertThat(IcebergTypeMapper.toIcebergType(DataType.parse("STRING"))).isEqualTo(Types.StringType.get());
+        assertThat(IcebergTypeMapper.toIcebergType(DataType.parse("INT"))).isEqualTo(Types.IntegerType.get());
+        assertThat(IcebergTypeMapper.toIcebergType(DataType.parse("BIGINT"))).isEqualTo(Types.LongType.get());
+        assertThat(IcebergTypeMapper.toIcebergType(DataType.parse("FLOAT"))).isEqualTo(Types.FloatType.get());
+        assertThat(IcebergTypeMapper.toIcebergType(DataType.parse("DOUBLE"))).isEqualTo(Types.DoubleType.get());
+        assertThat(IcebergTypeMapper.toIcebergType(DataType.parse("DECIMAL(18,4)")))
+                .isEqualTo(Types.DecimalType.of(18, 4));
+        assertThat(IcebergTypeMapper.toIcebergType(DataType.parse("BOOLEAN"))).isEqualTo(Types.BooleanType.get());
+        assertThat(IcebergTypeMapper.toIcebergType(DataType.parse("DATE"))).isEqualTo(Types.DateType.get());
+        assertThat(IcebergTypeMapper.toIcebergType(DataType.parse("TIME"))).isEqualTo(Types.TimeType.get());
+        assertThat(IcebergTypeMapper.toIcebergType(DataType.parse("BINARY"))).isEqualTo(Types.BinaryType.get());
+        assertThat(IcebergTypeMapper.toIcebergType(DataType.parse("UUID"))).isEqualTo(Types.UUIDType.get());
+    }
+
+    @Test
+    void tc007TimestampRegressionAndNtz() {
+        assertThat(IcebergTypeMapper.toIcebergType(DataType.parse("TIMESTAMP")))
+                .isEqualTo(Types.TimestampType.withZone());
+        assertThat(IcebergTypeMapper.toIcebergType(DataType.parse("TIMESTAMP_NTZ")))
+                .isEqualTo(Types.TimestampType.withoutZone());
+    }
+
+    @Test
+    void tc008ColumnDescriptionBecomesFieldDoc() {
+        Schema schema = IcebergTypeMapper.toIcebergSchema(List.of(
+                new ColumnModel("id", DataType.parse("INT"), false, "Primary key."),
+                new ColumnModel("name", DataType.parse("STRING"), true)));
+
+        assertThat(schema.columns().get(0).doc()).isEqualTo("Primary key.");
+        assertThat(schema.columns().get(1).doc()).isNull();
     }
 
     @Test
