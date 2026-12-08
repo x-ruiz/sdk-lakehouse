@@ -46,7 +46,7 @@ class ColumnTypeAndModelTest {
 
     @Test
     void columnSpecIsStandaloneLeafRecord() {
-        ColumnModel column = new ColumnModel("amount", DataType.parse("DECIMAL(18,4)"), true);
+        ColumnModel column = new ColumnModel("amount", DataType.parse("DECIMAL(18,4)"), true, "Test column.");
 
         assertThat(column).isNotInstanceOf(LakehouseModel.class);
         assertThat(column.name()).isEqualTo("amount");
@@ -58,13 +58,13 @@ class ColumnTypeAndModelTest {
     @NullAndEmptySource
     @ValueSource(strings = {"   ", "col.name", "col name", "1col", "col-name"})
     void columnSpecRejectsInvalidName(String badName) {
-        assertThatThrownBy(() -> new ColumnModel(badName, DataType.parse("STRING"), false))
+        assertThatThrownBy(() -> new ColumnModel(badName, DataType.parse("STRING"), false, "Test column."))
                 .isInstanceOf(InvalidTableModelException.class);
     }
 
     @Test
     void columnSpecRejectsNullType() {
-        assertThatThrownBy(() -> new ColumnModel("id", null, false))
+        assertThatThrownBy(() -> new ColumnModel("id", null, false, "Test column."))
                 .isInstanceOf(InvalidTableModelException.class)
                 .hasMessageContaining("id");
     }
@@ -77,10 +77,12 @@ class ColumnTypeAndModelTest {
     }
 
     @Test
-    void tc005RejectsOverLengthDescriptionAndAllowsOmitted() {
+    void tc003RejectsMissingAndOverLengthColumnDescriptionButAcceptsLimit() {
+        assertThatThrownBy(() -> new ColumnModel("id", DataType.parse("INT"), false, null))
+                .isInstanceOf(InvalidTableModelException.class)
+                .hasMessageContaining("id");
         assertThatThrownBy(() -> new ColumnModel("id", DataType.parse("INT"), false, "x".repeat(1025)))
                 .isInstanceOf(InvalidTableModelException.class);
         assertThat(new ColumnModel("id", DataType.parse("INT"), false, "x".repeat(1024)).description()).hasSize(1024);
-        assertThat(new ColumnModel("id", DataType.parse("INT"), false).description()).isNull();
     }
 }

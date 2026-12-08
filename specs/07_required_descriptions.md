@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Status** | `Draft (Pending Approval)` |
+| **Status** | `Implemented` |
 | **Owner** | Xavier Ruiz |
 | **Component** | `lakehouse-core` (`...core.model`, `...core.manager`) · Java 17 · Jackson YAML · JUnit 5 |
 | **Archetype / Tier** | Software Library Contract · Mini-Spec (`4 REQs`, `6 TCs`) |
