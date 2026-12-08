@@ -160,6 +160,27 @@ class IcebergManagersTest {
         assertThat(quotes.schema().findField("symbol").isOptional()).isTrue();
         assertThat(quotes.schema().findField("event_ts").isRequired()).isTrue();
         assertThat(quotes.schema().findField("event_ts").type()).isEqualTo(Types.TimestampType.withZone());
+
+        // TC-008: descriptions reach Iceberg as field doc and the `comment` table property
+        Path describedYaml = tempDir.resolve("described.yaml");
+        Files.writeString(describedYaml, """
+                catalog: data_lake
+                namespace: market_data
+                tableName: described
+                description: Table doc.
+                columns:
+                  - name: id
+                    type: DECIMAL(18,4)
+                    description: Column doc.
+                  - name: ntz
+                    type: TIMESTAMP_NTZ
+                """);
+        tableManager.createTable(describedYaml);
+        Table described = catalog.loadTable(TableIdentifier.of(Namespace.of("market_data"), "described"));
+        assertThat(described.properties()).containsEntry("comment", "Table doc.");
+        assertThat(described.schema().findField("id").doc()).isEqualTo("Column doc.");
+        assertThat(described.schema().findField("id").type()).isEqualTo(Types.DecimalType.of(18, 4));
+        assertThat(described.schema().findField("ntz").type()).isEqualTo(Types.TimestampType.withoutZone());
     }
 
     @Test

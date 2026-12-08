@@ -22,7 +22,12 @@ class ColumnTypeAndModelTest {
             "'boolean', BOOLEAN",
             "' date ', DATE",
             "'Timestamp', TIMESTAMP",
-            "'DECIMAL', DECIMAL"
+            "'DECIMAL', DECIMAL",
+            "'float', FLOAT",
+            "'time', TIME",
+            "'timestamp_ntz', TIMESTAMP_NTZ",
+            "'binary', BINARY",
+            "'uuid', UUID"
     })
     void fromStringParsesCaseInsensitivelyAndTrimsWhitespace(String raw, ColumnType expected) {
         assertThat(ColumnType.fromString(raw)).isEqualTo(expected);
@@ -41,11 +46,11 @@ class ColumnTypeAndModelTest {
 
     @Test
     void columnSpecIsStandaloneLeafRecord() {
-        ColumnModel column = new ColumnModel("amount", ColumnType.DECIMAL, true);
+        ColumnModel column = new ColumnModel("amount", DataType.parse("DECIMAL(18,4)"), true);
 
         assertThat(column).isNotInstanceOf(LakehouseModel.class);
         assertThat(column.name()).isEqualTo("amount");
-        assertThat(column.type()).isEqualTo(ColumnType.DECIMAL);
+        assertThat(column.type()).isEqualTo(DataType.parse("DECIMAL(18,4)"));
         assertThat(column.nullable()).isTrue();
     }
 
@@ -53,7 +58,7 @@ class ColumnTypeAndModelTest {
     @NullAndEmptySource
     @ValueSource(strings = {"   ", "col.name", "col name", "1col", "col-name"})
     void columnSpecRejectsInvalidName(String badName) {
-        assertThatThrownBy(() -> new ColumnModel(badName, ColumnType.STRING, false))
+        assertThatThrownBy(() -> new ColumnModel(badName, DataType.parse("STRING"), false))
                 .isInstanceOf(InvalidTableModelException.class);
     }
 
@@ -62,5 +67,20 @@ class ColumnTypeAndModelTest {
         assertThatThrownBy(() -> new ColumnModel("id", null, false))
                 .isInstanceOf(InvalidTableModelException.class)
                 .hasMessageContaining("id");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   "})
+    void tc005RejectsBlankDescription(String blank) {
+        assertThatThrownBy(() -> new ColumnModel("id", DataType.parse("INT"), false, blank))
+                .isInstanceOf(InvalidTableModelException.class);
+    }
+
+    @Test
+    void tc005RejectsOverLengthDescriptionAndAllowsOmitted() {
+        assertThatThrownBy(() -> new ColumnModel("id", DataType.parse("INT"), false, "x".repeat(1025)))
+                .isInstanceOf(InvalidTableModelException.class);
+        assertThat(new ColumnModel("id", DataType.parse("INT"), false, "x".repeat(1024)).description()).hasSize(1024);
+        assertThat(new ColumnModel("id", DataType.parse("INT"), false).description()).isNull();
     }
 }

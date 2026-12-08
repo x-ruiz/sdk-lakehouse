@@ -8,21 +8,35 @@ import x.ruiz.playground.data.engineering.lakehouse.core.exception.InvalidTableM
  * <p>Intentionally does not implement {@link LakehouseModel} and holds no back-reference
  * to its owning {@link TableModel} to keep the spec graph strictly acyclic.
  *
- * @param name     validated column identifier matching {@link LakehouseModel#VALID_IDENTIFIER}
- * @param type     non-null canonical {@link ColumnType}
- * @param nullable whether the column permits {@code null} values
+ * @param name        validated column identifier matching {@link LakehouseModel#VALID_IDENTIFIER}
+ * @param type        non-null {@link DataType}
+ * @param nullable    whether the column permits {@code null} values
+ * @param description optional documentation, 1 to 1024 non-blank characters, or {@code null}
  */
-public record ColumnModel(String name, ColumnType type, boolean nullable) {
+public record ColumnModel(String name, DataType type, boolean nullable, String description) {
 
     /**
-     * Validates the column name and ensures {@code type} is non-null.
+     * Validates the column name, type, and optional description.
      *
-     * @throws InvalidTableModelException if {@code name} is invalid or {@code type} is null
+     * @throws InvalidTableModelException if {@code name} is invalid, {@code type} is null, or
+     *                                    {@code description} is blank or too long
      */
     public ColumnModel {
         LakehouseModel.validateIdentifier("column name", name, InvalidTableModelException::new);
         if (type == null) {
             throw new InvalidTableModelException("Column type must not be null for column '" + name + "'");
         }
+        Descriptions.validate("column '" + name + "'", description);
+    }
+
+    /**
+     * Creates an undocumented column.
+     *
+     * @param name     validated column identifier
+     * @param type     non-null {@link DataType}
+     * @param nullable whether the column permits {@code null} values
+     */
+    public ColumnModel(String name, DataType type, boolean nullable) {
+        this(name, type, nullable, null);
     }
 }

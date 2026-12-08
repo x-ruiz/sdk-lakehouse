@@ -7,7 +7,7 @@ import org.apache.iceberg.catalog.TableIdentifier;
 import org.apache.iceberg.types.Type;
 import org.apache.iceberg.types.Types;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.ColumnModel;
-import x.ruiz.playground.data.engineering.lakehouse.core.model.ColumnType;
+import x.ruiz.playground.data.engineering.lakehouse.core.model.DataType;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.NamespaceModel;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.TableModel;
 
@@ -20,31 +20,30 @@ import java.util.List;
  */
 final class IcebergTypeMapper {
 
-    /** Default decimal precision used for unparameterized {@link ColumnType#DECIMAL} (BigQuery NUMERIC-compatible). */
-    static final int DEFAULT_DECIMAL_PRECISION = 38;
-
-    /** Default decimal scale used for unparameterized {@link ColumnType#DECIMAL} (BigQuery NUMERIC-compatible). */
-    static final int DEFAULT_DECIMAL_SCALE = 9;
-
     private IcebergTypeMapper() {
     }
 
     /**
-     * Maps a canonical {@link ColumnType} to its Apache Iceberg {@link Type}.
+     * Maps a {@link DataType} to its Apache Iceberg {@link Type}.
      *
-     * @param columnType non-null canonical column type
+     * @param dataType non-null column data type
      * @return corresponding Iceberg primitive type
      */
-    static Type toIcebergType(ColumnType columnType) {
-        return switch (columnType) {
+    static Type toIcebergType(DataType dataType) {
+        return switch (dataType.kind()) {
             case STRING -> Types.StringType.get();
             case INT -> Types.IntegerType.get();
             case BIGINT -> Types.LongType.get();
+            case FLOAT -> Types.FloatType.get();
             case DOUBLE -> Types.DoubleType.get();
+            case DECIMAL -> Types.DecimalType.of(dataType.precision(), dataType.scale());
             case BOOLEAN -> Types.BooleanType.get();
             case DATE -> Types.DateType.get();
+            case TIME -> Types.TimeType.get();
             case TIMESTAMP -> Types.TimestampType.withZone();
-            case DECIMAL -> Types.DecimalType.of(DEFAULT_DECIMAL_PRECISION, DEFAULT_DECIMAL_SCALE);
+            case TIMESTAMP_NTZ -> Types.TimestampType.withoutZone();
+            case BINARY -> Types.BinaryType.get();
+            case UUID -> Types.UUIDType.get();
         };
     }
 
@@ -61,8 +60,8 @@ final class IcebergTypeMapper {
         for (ColumnModel column : columns) {
             Type icebergType = toIcebergType(column.type());
             Types.NestedField field = column.nullable()
-                    ? Types.NestedField.optional(fieldId, column.name(), icebergType)
-                    : Types.NestedField.required(fieldId, column.name(), icebergType);
+                    ? Types.NestedField.optional(fieldId, column.name(), icebergType, column.description())
+                    : Types.NestedField.required(fieldId, column.name(), icebergType, column.description());
             fields.add(field);
             fieldId++;
         }

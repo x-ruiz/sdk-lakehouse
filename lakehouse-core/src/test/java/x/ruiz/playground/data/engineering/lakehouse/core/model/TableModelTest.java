@@ -19,9 +19,9 @@ class TableModelTest {
     private static final NamespaceModel MARKET_DATA = new NamespaceModel(DATA_LAKE, "market_data");
 
     private static final List<ColumnModel> SAMPLE_COLUMNS = List.of(
-            new ColumnModel("date", ColumnType.DATE, false),
-            new ColumnModel("id", ColumnType.BIGINT, false),
-            new ColumnModel("amount", ColumnType.DECIMAL, true)
+            new ColumnModel("date", DataType.parse("DATE"), false),
+            new ColumnModel("id", DataType.parse("BIGINT"), false),
+            new ColumnModel("amount", DataType.parse("DECIMAL(38,9)"), true)
     );
 
     @Test
@@ -83,7 +83,7 @@ class TableModelTest {
     @Test
     void rejectsNullColumnEntry() {
         List<ColumnModel> withNull = new ArrayList<>();
-        withNull.add(new ColumnModel("id", ColumnType.BIGINT, false));
+        withNull.add(new ColumnModel("id", DataType.parse("BIGINT"), false));
         withNull.add(null);
 
         assertThatThrownBy(() -> new TableModel(MARKET_DATA, "transactions", withNull, null))
@@ -93,8 +93,8 @@ class TableModelTest {
     @Test
     void rejectsDuplicateColumnNamesCaseInsensitively() {
         List<ColumnModel> duplicates = List.of(
-                new ColumnModel("id", ColumnType.BIGINT, false),
-                new ColumnModel("ID", ColumnType.STRING, true)
+                new ColumnModel("id", DataType.parse("BIGINT"), false),
+                new ColumnModel("ID", DataType.parse("STRING"), true)
         );
 
         assertThatThrownBy(() -> new TableModel(MARKET_DATA, "transactions", duplicates, null))
@@ -117,10 +117,10 @@ class TableModelTest {
         List<ColumnModel> mutable = new ArrayList<>(SAMPLE_COLUMNS);
         TableModel spec = new TableModel(MARKET_DATA, "transactions", mutable, "date");
 
-        mutable.add(new ColumnModel("extra", ColumnType.STRING, true));
+        mutable.add(new ColumnModel("extra", DataType.parse("STRING"), true));
 
         assertThat(spec.columns()).hasSize(3);
-        assertThatThrownBy(() -> spec.columns().add(new ColumnModel("mutated", ColumnType.INT, true)))
+        assertThatThrownBy(() -> spec.columns().add(new ColumnModel("mutated", DataType.parse("INT"), true)))
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 }
