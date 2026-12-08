@@ -1,4 +1,15 @@
-**.idea
-**/.DS_Store
-**.
-**/dependency-reduced-pom.xml
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+
+# Build
+target/
+.mvn/
+dependency-reduced-pom.xml
+
+# Local sandbox data
+warehouse/

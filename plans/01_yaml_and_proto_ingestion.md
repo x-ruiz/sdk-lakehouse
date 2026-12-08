@@ -273,7 +273,7 @@ Tests mapping `TableDefinitionProto` (builder + binary round-trip) into an ident
 ## Verification Plan
 
 ### Automated Tests
-Run from `maven_projects/sdk_lakehouse`:
+Run from the repository root:
 ```bash
 mvn clean test
 ```

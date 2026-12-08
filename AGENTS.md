@@ -1,6 +1,6 @@
 # AGENTS.md (`sdk_lakehouse`)
 
-Multi-module **Java 17** SDK (Maven) for declarative GitOps of lakehouse namespaces and tables across Apache Iceberg catalogs. Lives in the `playground-data-engineering` monorepo under `maven_projects/sdk_lakehouse/`; all paths and commands below are relative to this directory. `README.md` has the architecture diagram and design principles.
+Multi-module **Java 17** SDK (Maven) for declarative GitOps of lakehouse namespaces and tables across Apache Iceberg catalogs. All paths and commands below are relative to the repository root. `README.md` has the architecture diagram and design principles.
 
 ## Modules
 
@@ -11,7 +11,7 @@ Multi-module **Java 17** SDK (Maven) for declarative GitOps of lakehouse namespa
 | `lakehouse-iceberg-aws` | Plugin: `local_minio`, `aws_rest` (S3FileIO) | iceberg |
 | `lakehouse-iceberg-gcp` | Plugin: `gcp_biglake` (GCSFileIO, Google auth) | iceberg |
 
-`lakehouse-iceberg` must stay free of AWS and GCP dependencies; cloud code belongs only in the plugin modules. Parent POM: `../parent_poms/iceberg` (versions managed in the root `pom.xml`).
+`lakehouse-iceberg` must stay free of AWS and GCP dependencies; cloud code belongs only in the plugin modules. Dependency and plugin versions are managed in the root `pom.xml` (no external parent POM).
 
 ## Commands
 
