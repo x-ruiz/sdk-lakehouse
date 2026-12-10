@@ -1,0 +1,7 @@
+schema_version: 1
+domain: market_data
+business_function: "Market data analytics"
+owner_group: tbd@example.com
+description: "Market data domain."
+ingestion:
+  enable_streaming: true

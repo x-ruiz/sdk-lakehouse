@@ -22,7 +22,7 @@ A multi-module **Java 17** SDK for declarative GitOps management of lakehouse na
 flowchart TB
     subgraph Pipeline["1. Unified Platform Pipeline (Airflow / Argo / Spark)"]
         ENV(["Environment Config\nCATALOG_BACKEND · CATALOG_NAME\nlocal_minio | aws_rest | gcp_biglake | in_memory"])
-        YAML[("User GitOps Files\nnamespace.yaml & table.yaml")]
+        YAML[("User GitOps Files\ndomain.yaml & table.yaml")]
     end
 
     subgraph Core["2. lakehouse-core (Pure Java 17 — Engine-Agnostic)"]
@@ -124,11 +124,18 @@ sequenceDiagram
 
 ## Declarative YAML Formats
 
-**Namespace YAML (`namespace.yaml`):**
+**Domain YAML (`domain.yaml`):**
 ```yaml
-catalog: data_lake
-namespace: market_data
+schema_version: 1
+domain: financial_market_data
+business_function: "Financial market performance analytics"
+owner_group: tbd@example.com
+description: "Single stock, ETF, and mutual fund performance data (price, shares sold, market cap, etc.)"
+ingestion:
+  enable_streaming: true
 ```
+
+*Namespace binding:* `NamespaceManager.createNamespace(CatalogModel, Path)` and `namespaceExists(CatalogModel, Path)` take the target `CatalogModel` from your pipeline/environment config, read `domain` as the namespace name, and ignore other domain metadata fields.
 
 **Table YAML (`table.yaml`):**
 ```yaml
@@ -203,6 +210,9 @@ mvn test -pl lakehouse-iceberg-gcp -am \
 - [specs/03_iceberg_core_adapter_and_spi.md](specs/03_iceberg_core_adapter_and_spi.md) — Cloud-agnostic Iceberg adapter, `ServiceLoader` catalog SPI, and built-in providers.
 - [specs/04_iceberg_aws_plugin.md](specs/04_iceberg_aws_plugin.md) — Thin `lakehouse-iceberg-aws` SPI plugin (`local_minio`, `aws_rest`) and opt-in Docker IT.
 - [specs/05_iceberg_gcp_biglake_plugin.md](specs/05_iceberg_gcp_biglake_plugin.md) — Thin `lakehouse-iceberg-gcp` BigLake REST SPI plugin (`GCSFileIO` + `GoogleAuthManager`) and Iceberg `1.10.1` upgrade.
+- [specs/06_column_types_and_documentation.md](specs/06_column_types_and_documentation.md) — Parameterized column types (`DECIMAL(p,s)`, `FLOAT`, `TIME`, `TIMESTAMP_NTZ`, `BINARY`, `UUID`) and documentation.
+- [specs/07_required_descriptions.md](specs/07_required_descriptions.md) — Mandatory table and column descriptions.
+- [specs/08_domain_yaml_namespace_manager.md](specs/08_domain_yaml_namespace_manager.md) — `domain.yaml` namespace parsing and pipeline-supplied `CatalogModel` binding.
 
 ---
 
@@ -210,5 +220,6 @@ mvn test -pl lakehouse-iceberg-gcp -am \
 
 | Date | Change | Scope / Details |
 | :--- | :--- | :--- |
+| `2026-12-09` | **`domain.yaml` namespace parsing** | Replaced `namespace.yaml` with `domain.yaml` in `NamespaceManager` (`createNamespace(CatalogModel, Path)` / `namespaceExists(CatalogModel, Path)`); `domain` maps to the namespace name, `CatalogModel` comes from the pipeline, and extra domain metadata keys are ignored (breaking); `Spec 08`. |
 | `2026-12-07` | **Required descriptions** | Table and column `description` are now mandatory and enforced in `TableModel`/`ColumnModel`; the description-less constructors are removed (breaking); `Spec 07`. |
 | `2026-12-07` | **Parameterized column types and descriptions** | Added `FLOAT`, `TIME`, `TIMESTAMP_NTZ`, `BINARY`, `UUID`, required `DECIMAL(p,s)` (bare `DECIMAL` is now rejected, breaking), and optional table/column descriptions mapped to Iceberg; `Spec 06`. |

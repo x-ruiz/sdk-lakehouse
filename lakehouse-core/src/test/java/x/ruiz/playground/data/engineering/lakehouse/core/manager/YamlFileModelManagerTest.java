@@ -30,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class YamlFileModelManagerTest {
 
+    private static final CatalogModel DATA_LAKE = new CatalogModel("data_lake");
     private final FileModelManager fileModelManager = YamlFileModelManager.INSTANCE;
 
     @Test
@@ -231,62 +232,77 @@ class YamlFileModelManagerTest {
                 .isInstanceOf(ModelParseException.class)
                 .hasCauseInstanceOf(JsonProcessingException.class);
 
-        assertThatThrownBy(() -> fileModelManager.parseNamespace(null)).isInstanceOf(ModelParseException.class);
-        assertThatThrownBy(() -> fileModelManager.parseNamespace(missing))
+        assertThatThrownBy(() -> fileModelManager.parseNamespace(null, missing))
+                .isInstanceOf(InvalidCatalogModelException.class);
+        assertThatThrownBy(() -> fileModelManager.parseNamespace(DATA_LAKE, null))
+                .isInstanceOf(ModelParseException.class);
+        assertThatThrownBy(() -> fileModelManager.parseNamespace(DATA_LAKE, missing))
                 .isInstanceOf(ModelParseException.class)
                 .hasCauseInstanceOf(IOException.class);
-        assertThatThrownBy(() -> fileModelManager.parseNamespace(empty)).isInstanceOf(ModelParseException.class);
-        assertThatThrownBy(() -> fileModelManager.parseNamespace(commentOnly)).isInstanceOf(ModelParseException.class);
-        assertThatThrownBy(() -> fileModelManager.parseNamespace(malformed))
+        assertThatThrownBy(() -> fileModelManager.parseNamespace(DATA_LAKE, empty))
+                .isInstanceOf(ModelParseException.class);
+        assertThatThrownBy(() -> fileModelManager.parseNamespace(DATA_LAKE, commentOnly))
+                .isInstanceOf(ModelParseException.class);
+        assertThatThrownBy(() -> fileModelManager.parseNamespace(DATA_LAKE, malformed))
                 .isInstanceOf(ModelParseException.class)
                 .hasCauseInstanceOf(JsonProcessingException.class);
     }
 
     @Test
-    void tc011ParsesValidNamespaceYamlFixture() throws URISyntaxException {
-        Path fixture = resourcePath("/namespace.yaml");
+    void tc011ParsesValidDomainYamlFixtureAndIgnoresMetadataFields(@TempDir Path tempDir)
+            throws URISyntaxException, IOException {
+        Path fixture = resourcePath("/domain.yaml");
 
-        NamespaceModel spec = fileModelManager.parseNamespace(fixture);
+        NamespaceModel spec = fileModelManager.parseNamespace(DATA_LAKE, fixture);
 
-        assertThat(spec.catalog()).isEqualTo(new CatalogModel("data_lake"));
+        assertThat(spec.catalog()).isEqualTo(DATA_LAKE);
         assertThat(spec.catalog().fullyQualifiedName()).isEqualTo("data_lake");
         assertThat(spec.name()).isEqualTo("market_data");
         assertThat(spec.fullyQualifiedName()).isEqualTo("data_lake.market_data");
+
+        Path richDomainYaml = tempDir.resolve("domain.yaml");
+        Files.writeString(richDomainYaml, """
+                schema_version: 1
+                domain: financial_market_data
+                business_function: "Financial market performance analytics"
+                owner_group: tbd@example.com
+                description: "Single stock, ETF, and mutual fund performance data (price, shares sold, market cap, etc.)"
+                ingestion:
+                  enable_streaming: true
+                custom_extra_block:
+                  nested: value
+                """);
+
+        NamespaceModel richSpec = fileModelManager.parseNamespace(new CatalogModel("prod_lake"), richDomainYaml);
+        assertThat(richSpec.catalog()).isEqualTo(new CatalogModel("prod_lake"));
+        assertThat(richSpec.name()).isEqualTo("financial_market_data");
+        assertThat(richSpec.fullyQualifiedName()).isEqualTo("prod_lake.financial_market_data");
     }
 
     @Test
-    void tc012RejectsInvalidNamespaceYamlSemanticAndUnknownKeyErrors(@TempDir Path tempDir) throws IOException {
-        Path missingCatalog = tempDir.resolve("missing_catalog.yaml");
-        Files.writeString(missingCatalog, """
+    void tc012RejectsMissingDomainBadIdentifierAndLegacyNamespaceYaml(@TempDir Path tempDir) throws IOException {
+        Path missingDomain = tempDir.resolve("missing_domain.yaml");
+        Files.writeString(missingDomain, """
+                schema_version: 1
+                owner_group: tbd@example.com
+                """);
+        assertThatThrownBy(() -> fileModelManager.parseNamespace(DATA_LAKE, missingDomain))
+                .isInstanceOf(InvalidNamespaceModelException.class);
+
+        Path legacyNamespaceYaml = tempDir.resolve("namespace.yaml");
+        Files.writeString(legacyNamespaceYaml, """
+                catalog: data_lake
                 namespace: market_data
                 """);
-        assertThatThrownBy(() -> fileModelManager.parseNamespace(missingCatalog))
-                .isInstanceOf(InvalidCatalogModelException.class);
-
-        Path missingNamespace = tempDir.resolve("missing_ns.yaml");
-        Files.writeString(missingNamespace, """
-                catalog: data_lake
-                """);
-        assertThatThrownBy(() -> fileModelManager.parseNamespace(missingNamespace))
+        assertThatThrownBy(() -> fileModelManager.parseNamespace(DATA_LAKE, legacyNamespaceYaml))
                 .isInstanceOf(InvalidNamespaceModelException.class);
 
         Path badIdentifier = tempDir.resolve("bad_id.yaml");
         Files.writeString(badIdentifier, """
-                catalog: data_lake
-                namespace: market.data
+                domain: market.data
                 """);
-        assertThatThrownBy(() -> fileModelManager.parseNamespace(badIdentifier))
+        assertThatThrownBy(() -> fileModelManager.parseNamespace(DATA_LAKE, badIdentifier))
                 .isInstanceOf(InvalidNamespaceModelException.class);
-
-        Path unknownKey = tempDir.resolve("unknown_key.yaml");
-        Files.writeString(unknownKey, """
-                catalog: data_lake
-                namespace: market_data
-                extraField: unexpected
-                """);
-        assertThatThrownBy(() -> fileModelManager.parseNamespace(unknownKey))
-                .isInstanceOf(ModelParseException.class)
-                .hasCauseInstanceOf(JsonProcessingException.class);
     }
 
     @Test

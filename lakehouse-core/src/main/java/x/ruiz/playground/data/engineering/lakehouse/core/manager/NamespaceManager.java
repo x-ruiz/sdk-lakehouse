@@ -1,6 +1,8 @@
 package x.ruiz.playground.data.engineering.lakehouse.core.manager;
 
+import x.ruiz.playground.data.engineering.lakehouse.core.exception.InvalidCatalogModelException;
 import x.ruiz.playground.data.engineering.lakehouse.core.exception.InvalidNamespaceModelException;
+import x.ruiz.playground.data.engineering.lakehouse.core.model.CatalogModel;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.NamespaceModel;
 
 import java.nio.file.Path;
@@ -39,25 +41,30 @@ public abstract class NamespaceManager {
     }
 
     /**
-     * Parses and validates a declarative namespace specification file, then delegates creation to
-     * {@link #doCreateNamespace(NamespaceModel)}.
+     * Parses and validates a declarative {@code domain.yaml} specification file using the
+     * caller-supplied {@code catalog}, then delegates creation to {@link #doCreateNamespace(NamespaceModel)}.
      *
-     * <p>If file parsing or spec validation fails, {@link #doCreateNamespace(NamespaceModel)} is never invoked.
+     * <p>If {@code catalog} is null, or file parsing or spec validation fails,
+     * {@link #doCreateNamespace(NamespaceModel)} is never invoked.
      *
-     * @param sourcePath path to the namespace specification file
+     * @param catalog    non-null target catalog model supplied by the pipeline/environment
+     * @param sourcePath path to the {@code domain.yaml} specification file
+     * @throws InvalidCatalogModelException
+     *         if {@code catalog} is null
      * @throws x.ruiz.playground.data.engineering.lakehouse.core.exception.ModelParseException
-     *         if {@code sourcePath} is null, unreadable, empty, malformed, or contains unknown fields
-     * @throws x.ruiz.playground.data.engineering.lakehouse.core.exception.InvalidCatalogModelException
-     *         if the catalog identifier is invalid
+     *         if {@code sourcePath} is null, unreadable, empty, or malformed YAML
      * @throws InvalidNamespaceModelException
-     *         if the namespace definition is invalid or the internal file manager returns {@code null}
+     *         if the {@code domain} field is missing or invalid, or the internal file manager returns {@code null}
      * @throws x.ruiz.playground.data.engineering.lakehouse.core.exception.CatalogNotFoundException
      *         if the target catalog has not been provisioned by the platform
      * @throws x.ruiz.playground.data.engineering.lakehouse.core.exception.CatalogOperationException
      *         if the underlying catalog engine fails unexpectedly
      */
-    public final void createNamespace(Path sourcePath) {
-        NamespaceModel spec = fileModelManager.parseNamespace(sourcePath);
+    public final void createNamespace(CatalogModel catalog, Path sourcePath) {
+        if (catalog == null) {
+            throw new InvalidCatalogModelException("Catalog model must not be null");
+        }
+        NamespaceModel spec = fileModelManager.parseNamespace(catalog, sourcePath);
         if (spec == null) {
             throw new InvalidNamespaceModelException("Parsed namespace model must not be null");
         }
@@ -65,23 +72,28 @@ public abstract class NamespaceManager {
     }
 
     /**
-     * Parses a declarative namespace specification file and checks whether the target namespace exists.
+     * Parses a declarative {@code domain.yaml} specification file using the caller-supplied
+     * {@code catalog} and checks whether the target namespace exists.
      *
-     * @param sourcePath path to the namespace specification file
+     * @param catalog    non-null target catalog model supplied by the pipeline/environment
+     * @param sourcePath path to the {@code domain.yaml} specification file
      * @return {@code true} if the namespace currently exists in the target catalog, {@code false} otherwise
+     * @throws InvalidCatalogModelException
+     *         if {@code catalog} is null
      * @throws x.ruiz.playground.data.engineering.lakehouse.core.exception.ModelParseException
-     *         if {@code sourcePath} is null, unreadable, empty, malformed, or contains unknown fields
-     * @throws x.ruiz.playground.data.engineering.lakehouse.core.exception.InvalidCatalogModelException
-     *         if the catalog identifier is invalid
+     *         if {@code sourcePath} is null, unreadable, empty, or malformed YAML
      * @throws InvalidNamespaceModelException
-     *         if the namespace definition is invalid or the internal file manager returns {@code null}
+     *         if the {@code domain} field is missing or invalid, or the internal file manager returns {@code null}
      * @throws x.ruiz.playground.data.engineering.lakehouse.core.exception.CatalogNotFoundException
      *         if the target catalog has not been provisioned by the platform
      * @throws x.ruiz.playground.data.engineering.lakehouse.core.exception.CatalogOperationException
      *         if the underlying catalog engine fails unexpectedly
      */
-    public final boolean namespaceExists(Path sourcePath) {
-        NamespaceModel spec = fileModelManager.parseNamespace(sourcePath);
+    public final boolean namespaceExists(CatalogModel catalog, Path sourcePath) {
+        if (catalog == null) {
+            throw new InvalidCatalogModelException("Catalog model must not be null");
+        }
+        NamespaceModel spec = fileModelManager.parseNamespace(catalog, sourcePath);
         return namespaceExists(spec);
     }
 
