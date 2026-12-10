@@ -51,18 +51,52 @@ class LakehouseCliTest {
         Files.writeString(file, content);
     }
 
+    private static Result ns(Map<String, String> env, Path file, String... extra) {
+        return cmd(env, "create-namespace", file, extra);
+    }
+
+    private static Result tbl(Map<String, String> env, Path file, String... extra) {
+        return cmd(env, "create-table", file, extra);
+    }
+
+    private static Result cmd(Map<String, String> env, String command, Path file, String... extra) {
+        String[] base = {command, "--backend", "in_memory", "--catalog", "data_lake", "--file", file.toString()};
+        String[] all = java.util.stream.Stream.concat(java.util.Arrays.stream(base), java.util.Arrays.stream(extra))
+                .toArray(String[]::new);
+        return run(env, all);
+    }
+
     @Test
-    void tc003And004TablesSortedBeforeDomainStillApplyAndRerunIsIdempotent(@TempDir Path root) throws IOException {
+    void tc002CreateNamespaceAppliesOneDomainFile(@TempDir Path root) throws IOException {
+        write(root, "domain.yaml", DOMAIN);
+
+        Result result = ns(Map.of(), root.resolve("domain.yaml"));
+
+        assertThat(result.code()).isZero();
+        assertThat(result.out()).contains("Applied domain specification");
+    }
+
+    @Test
+    void tc003CreateTableWithoutNamespaceFailsAndNeverCreatesIt(@TempDir Path root) throws IOException {
         write(root, "table_a.yaml", table("data_lake", "a"));
+
+        Result result = tbl(Map.of(), root.resolve("table_a.yaml"));
+
+        assertThat(result.code()).isNotZero();
+        assertThat(result.err()).contains("table_a.yaml");
+    }
+
+    @Test
+    void tc004SupportsTableStarFilenamesAndInlineFlags(@TempDir Path root) throws IOException {
         write(root, "table_b.yml", table("data_lake", "b"));
-        write(root, "sub/domain.yaml", DOMAIN);
+        write(root, "domain.yaml", DOMAIN);
 
-        Result first = run(Map.of(), "--backend", "in_memory", "--catalog", "data_lake", "--root", root.toString());
-        Result second = run(Map.of(), "--backend=in_memory", "--catalog=data_lake", "--root=" + root);
+        Result inline = run(Map.of(), "create-namespace", "--backend=in_memory", "--catalog=data_lake",
+                "--file=" + root.resolve("domain.yaml"));
 
-        assertThat(first.code()).isZero();
-        assertThat(first.out()).contains("Applied 1 domain(s) and 2 table(s)");
-        assertThat(second.code()).isZero();
+        assertThat(inline.code()).isZero();
+        // A fresh in-memory catalog has no namespace, so a table-only run proves the CLI never auto-creates one.
+        assertThat(tbl(Map.of(), root.resolve("table_b.yml")).code()).isNotZero();
     }
 
     @Test
@@ -70,23 +104,21 @@ class LakehouseCliTest {
         write(root, "domain.yaml", DOMAIN);
 
         Result result = run(Map.of("LAKEHOUSE_CATALOG_BACKEND", "in_memory", "LAKEHOUSE_CATALOG_NAME", "data_lake"),
-                "--root", root.toString());
+                "create-namespace", "--file", root.resolve("domain.yaml").toString());
 
         assertThat(result.code()).isZero();
     }
 
     @Test
-    void tc005CliPropOverridesPropsFileAndEnv(@TempDir Path root) throws IOException {
+    void tc005PropsFileAndCliPropOverrideEnv(@TempDir Path root) throws IOException {
         write(root, "domain.yaml", DOMAIN);
         Path props = root.resolve("catalog.properties");
         Files.writeString(props, "warehouse=file\nfrom.file=1\n");
 
-        // Only observable through behavior: a bad --props-file path fails, a good one succeeds with overrides.
-        Result ok = run(Map.of("LAKEHOUSE_PROP_WAREHOUSE", "env"),
-                "--backend", "in_memory", "--catalog", "data_lake", "--root", root.toString(),
+        Result ok = ns(Map.of("LAKEHOUSE_PROP_WAREHOUSE", "env"), root.resolve("domain.yaml"),
                 "--props-file", props.toString(), "--prop", "warehouse=cli");
-        Result missing = run(Map.of(), "--backend", "in_memory", "--catalog", "data_lake",
-                "--root", root.toString(), "--props-file", root.resolve("nope.properties").toString());
+        Result missing = ns(Map.of(), root.resolve("domain.yaml"),
+                "--props-file", root.resolve("nope.properties").toString());
 
         assertThat(ok.code()).isZero();
         assertThat(missing.code()).isNotZero();
@@ -95,41 +127,38 @@ class LakehouseCliTest {
 
     @Test
     void tc006FailuresExitNonZeroAndNameTheFile(@TempDir Path root) throws IOException {
-        assertThat(run(Map.of(), "--catalog", "data_lake", "--root", root.toString()).code()).isNotZero();
-        assertThat(run(Map.of(), "--backend", "in_memory", "--root", root.toString()).code()).isNotZero();
-        assertThat(run(Map.of(), "--backend", "in_memory", "--catalog", "Bad Name!", "--root", root.toString()).code())
-                .isNotZero();
-        assertThat(run(Map.of(), "--backend", "in_memory", "--catalog", "data_lake",
-                "--root", root.toString(), "--prop", "novalue").code()).isNotZero();
-
         write(root, "domain.yaml", DOMAIN);
+        Path domain = root.resolve("domain.yaml");
+        assertThat(run(Map.of(), "create-namespace", "--catalog", "data_lake", "--file", domain.toString()).code())
+                .isNotZero();
+        assertThat(run(Map.of(), "create-namespace", "--backend", "in_memory", "--file", domain.toString()).code())
+                .isNotZero();
+        assertThat(run(Map.of(), "create-namespace", "--backend", "in_memory", "--catalog", "Bad Name!",
+                "--file", domain.toString()).code()).isNotZero();
+        assertThat(ns(Map.of(), domain, "--prop", "novalue").code()).isNotZero();
+        assertThat(run(Map.of(), "--backend", "in_memory", "--catalog", "data_lake").code()).isNotZero();
+        assertThat(run(Map.of(), "create-table", "--backend", "in_memory", "--catalog", "data_lake").code())
+                .isNotZero();
+        assertThat(run(Map.of(), "create-table", "create-namespace").code()).isNotZero();
+        assertThat(run(Map.of(), "create-bogus").code()).isNotZero();
+        assertThat(ns(Map.of(), root.resolve("missing.yaml")).code()).isNotZero();
+
         write(root, "table_bad.yaml", "not: [valid\n");
-        Result malformed = run(Map.of(), "--backend", "in_memory", "--catalog", "data_lake", "--root", root.toString());
+        Result malformed = tbl(Map.of(), root.resolve("table_bad.yaml"));
         assertThat(malformed.code()).isNotZero();
         assertThat(malformed.err()).contains("table_bad.yaml");
 
-        Files.delete(root.resolve("table_bad.yaml"));
         write(root, "table_other.yaml", table("other_catalog", "t"));
-        Result mismatch = run(Map.of(), "--backend", "in_memory", "--catalog", "data_lake", "--root", root.toString());
+        Result mismatch = tbl(Map.of(), root.resolve("table_other.yaml"));
         assertThat(mismatch.code()).isNotZero();
         assertThat(mismatch.err()).contains("table_other.yaml");
     }
 
     @Test
-    void unknownBackendAndMissingTargetFail(@TempDir Path root) throws IOException {
+    void unknownBackendFails(@TempDir Path root) throws IOException {
         write(root, "domain.yaml", DOMAIN);
-        assertThat(run(Map.of(), "--backend", "nope", "--catalog", "data_lake", "--root", root.toString()).code())
-                .isNotZero();
-        assertThat(run(Map.of(), "--backend", "in_memory", "--catalog", "data_lake").code()).isNotZero();
-        assertThat(run(Map.of(), "--backend", "in_memory", "--catalog", "data_lake",
-                "--files", root.resolve("missing/table.yaml").toString()).code()).isNotZero();
-    }
-
-    @Test
-    void tc007EmptyRootIsNoOp(@TempDir Path root) {
-        Result result = run(Map.of(), "--backend", "in_memory", "--catalog", "data_lake", "--root", root.toString());
-        assertThat(result.code()).isZero();
-        assertThat(result.out()).contains("nothing to apply");
+        assertThat(run(Map.of(), "create-namespace", "--backend", "nope", "--catalog", "data_lake",
+                "--file", root.resolve("domain.yaml").toString()).code()).isNotZero();
     }
 
     @Test

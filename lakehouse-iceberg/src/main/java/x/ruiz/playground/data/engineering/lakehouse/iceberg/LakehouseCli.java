@@ -11,24 +11,24 @@ import java.io.InputStream;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 
 /**
- * Cloud-agnostic CLI runner bridging CI/CD pipeline configuration and repository YAML specs
- * ({@code domain.yaml}, {@code table.yaml}, {@code table_*.yaml}) to {@link IcebergCatalogFactory},
+ * Cloud-agnostic CLI bridging CI/CD pipeline configuration to {@link IcebergCatalogFactory},
  * {@link IcebergNamespaceManager}, and {@link IcebergTableManager}.
  *
- * <p>Applies specs in two phases: all {@code domain.yaml} namespaces are created before any
- * {@code table.yaml} or {@code table_*.yaml} tables.
+ * <p>Each invocation performs exactly one operation on exactly one file: {@code create-namespace}
+ * applies a {@code domain.yaml}, and {@code create-table} applies one table YAML. Ordering across
+ * files (namespaces before tables) is owned by the calling pipeline.
  */
 public final class LakehouseCli {
 
+    static final String CMD_CREATE_NAMESPACE = "create-namespace";
+    static final String CMD_CREATE_TABLE = "create-table";
     static final String ENV_BACKEND = "LAKEHOUSE_CATALOG_BACKEND";
     static final String ENV_CATALOG = "LAKEHOUSE_CATALOG_NAME";
     static final String ENV_PROP_PREFIX = "LAKEHOUSE_PROP_";
@@ -42,8 +42,8 @@ public final class LakehouseCli {
      * CLI entrypoint that executes {@link #run(String...)} and exits with a non-zero status code
      * if execution fails.
      *
-     * @param args CLI flags ({@code --backend}, {@code --catalog}, {@code --prop}, {@code --props-file},
-     *             {@code --root}, {@code --files})
+     * @param args subcommand ({@code create-namespace} or {@code create-table}) followed by flags
+     *             ({@code --backend}, {@code --catalog}, {@code --prop}, {@code --props-file}, {@code --file})
      */
     public static void main(String[] args) {
         int exitCode = run(args);
@@ -109,18 +109,15 @@ public final class LakehouseCli {
             return 1;
         }
 
-        SpecFileDiscovery.DiscoveryResult discovery;
-        try {
-            discovery = SpecFileDiscovery.discover(parsed.root(), parsed.files());
-        } catch (IOException | IllegalArgumentException e) {
-            err.println("Error discovering specification files: " + e.getMessage());
+        if (parsed.file() == null) {
+            err.println("Error: --file <path> is required");
+            printUsage(err);
             return 1;
         }
-
-        if (discovery.isEmpty()) {
-            LOGGER.info("No domain.yaml or table YAML specifications found; nothing to apply.");
-            out.println("No domain.yaml or table YAML specifications found; nothing to apply.");
-            return 0;
+        Path file = parsed.file();
+        if (!Files.isRegularFile(file)) {
+            err.println("Error: Specification file does not exist or is not a regular file: " + file);
+            return 1;
         }
 
         Catalog catalog;
@@ -133,23 +130,12 @@ public final class LakehouseCli {
         }
 
         try {
-            IcebergNamespaceManager namespaceManager = new IcebergNamespaceManager(catalog);
+            if (CMD_CREATE_NAMESPACE.equals(parsed.command())) {
+                IcebergNamespaceManager namespaceManager = new IcebergNamespaceManager(catalog);
+                return applyFile(file, "domain", () -> namespaceManager.createNamespace(catalogModel, file), out, err) ? 0 : 1;
+            }
             IcebergTableManager tableManager = new IcebergTableManager(catalog);
-
-            for (Path domainFile : discovery.domainFiles()) {
-                if (!applyFile(domainFile, "domain", () -> namespaceManager.createNamespace(catalogModel, domainFile), out, err)) {
-                    return 1;
-                }
-            }
-            for (Path tableFile : discovery.tableFiles()) {
-                if (!applyFile(tableFile, "table", () -> tableManager.createTable(tableFile), out, err)) {
-                    return 1;
-                }
-            }
-
-            out.printf("Applied %d domain(s) and %d table(s) to catalog '%s'.%n",
-                    discovery.domainFiles().size(), discovery.tableFiles().size(), catalogModel.name());
-            return 0;
+            return applyFile(file, "table", () -> tableManager.createTable(file), out, err) ? 0 : 1;
         } finally {
             closeQuietly(catalog, err);
         }
@@ -208,11 +194,11 @@ public final class LakehouseCli {
     }
 
     private static ParsedArgs parseArgs(String[] args) {
+        String command = null;
         String backend = null;
         String catalog = null;
         Path propsFile = null;
-        Path root = null;
-        List<Path> files = new ArrayList<>();
+        Path file = null;
         Map<String, String> cliProps = new LinkedHashMap<>();
         boolean help = false;
 
@@ -220,6 +206,11 @@ public final class LakehouseCli {
             String arg = args[i];
             if ("--help".equals(arg) || "-h".equals(arg)) {
                 help = true;
+            } else if (CMD_CREATE_NAMESPACE.equals(arg) || CMD_CREATE_TABLE.equals(arg)) {
+                if (command != null) {
+                    throw new IllegalArgumentException("Only one subcommand may be given");
+                }
+                command = arg;
             } else if ("--backend".equals(arg)) {
                 backend = requireValue(args, ++i, "--backend");
             } else if (arg.startsWith("--backend=")) {
@@ -232,30 +223,23 @@ public final class LakehouseCli {
                 propsFile = Path.of(requireValue(args, ++i, "--props-file"));
             } else if (arg.startsWith("--props-file=")) {
                 propsFile = Path.of(requireInlineValue(arg, "--props-file="));
-            } else if ("--root".equals(arg)) {
-                root = Path.of(requireValue(args, ++i, "--root"));
-            } else if (arg.startsWith("--root=")) {
-                root = Path.of(requireInlineValue(arg, "--root="));
+            } else if ("--file".equals(arg)) {
+                file = Path.of(requireValue(args, ++i, "--file"));
+            } else if (arg.startsWith("--file=")) {
+                file = Path.of(requireInlineValue(arg, "--file="));
             } else if ("--prop".equals(arg)) {
                 putProperty(cliProps, requireValue(args, ++i, "--prop"));
             } else if (arg.startsWith("--prop=")) {
                 putProperty(cliProps, requireInlineValue(arg, "--prop="));
-            } else if ("--files".equals(arg)) {
-                int start = i + 1;
-                while (i + 1 < args.length && !args[i + 1].startsWith("--")) {
-                    files.add(Path.of(args[++i]));
-                }
-                if (i < start) {
-                    throw new IllegalArgumentException("Missing value for --files");
-                }
-            } else if (arg.startsWith("--files=")) {
-                files.add(Path.of(requireInlineValue(arg, "--files=")));
             } else {
                 throw new IllegalArgumentException("Unknown or unexpected argument: " + arg);
             }
         }
 
-        return new ParsedArgs(backend, catalog, propsFile, root, List.copyOf(files), Map.copyOf(cliProps), help);
+        if (!help && command == null) {
+            throw new IllegalArgumentException("A subcommand is required: " + CMD_CREATE_NAMESPACE + " or " + CMD_CREATE_TABLE);
+        }
+        return new ParsedArgs(command, backend, catalog, propsFile, file, Map.copyOf(cliProps), help);
     }
 
     private static String requireValue(String[] args, int index, String flag) {
@@ -306,15 +290,15 @@ public final class LakehouseCli {
     }
 
     private static void printUsage(PrintStream out) {
-        out.println("Usage: LakehouseCli --backend <id> --catalog <name> [--root <dir>] [--files <path...>] [--props-file <path>] [--prop <key=value>]...");
+        out.println("Usage: LakehouseCli <create-namespace|create-table> --backend <id> --catalog <name> --file <path> [--props-file <path>] [--prop <key=value>]...");
     }
 
     private record ParsedArgs(
+            String command,
             String backend,
             String catalog,
             Path propsFile,
-            Path root,
-            List<Path> files,
+            Path file,
             Map<String, String> cliProps,
             boolean help
     ) {}

@@ -11,8 +11,7 @@ public final class Main {
     /**
      * Delegates CLI execution to {@link LakehouseCli#main(String[])}.
      *
-     * @param args CLI flags ({@code --backend}, {@code --catalog}, {@code --prop}, {@code --props-file},
-     *             {@code --root}, {@code --files})
+     * @param args CLI flags ({@code create-namespace} or {@code create-table} plus flags
      */
     public static void main(String[] args) {
         LakehouseCli.main(args);
