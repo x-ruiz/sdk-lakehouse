@@ -431,6 +431,31 @@ class YamlFileModelManagerTest {
                 .hasMessageContaining("orders");
     }
 
+    @Test
+    void spec09Tc001ParsesAnyTableFilenameIdentically(@TempDir Path tempDir) throws IOException {
+        String yaml = """
+                catalog: data_lake
+                namespace: market_data
+                tableName: quotes
+                description: Quotes.
+                columns:
+                  - name: id
+                    type: BIGINT
+                    description: Identifier.
+                """;
+        for (String name : new String[]{"table.yaml", "table_transactions.yaml", "table_quotes.yml"}) {
+            Path file = tempDir.resolve(name);
+            Files.writeString(file, yaml);
+            assertThat(fileModelManager.parseTable(file).fullyQualifiedName())
+                    .isEqualTo("data_lake.market_data.quotes");
+        }
+
+        Path unknownKey = tempDir.resolve("table_bad.yaml");
+        Files.writeString(unknownKey, yaml + "bogus: 1\n");
+        assertThatThrownBy(() -> fileModelManager.parseTable(unknownKey))
+                .isInstanceOf(ModelParseException.class);
+    }
+
     private static Path resourcePath(String resource) throws URISyntaxException {
         return Path.of(Objects.requireNonNull(
                 YamlFileModelManagerTest.class.getResource(resource),
