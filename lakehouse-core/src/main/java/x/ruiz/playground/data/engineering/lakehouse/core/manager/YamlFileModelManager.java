@@ -1,10 +1,12 @@
 package x.ruiz.playground.data.engineering.lakehouse.core.manager;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import x.ruiz.playground.data.engineering.lakehouse.core.exception.InvalidCatalogModelException;
 import x.ruiz.playground.data.engineering.lakehouse.core.exception.InvalidTableModelException;
 import x.ruiz.playground.data.engineering.lakehouse.core.exception.ModelParseException;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.CatalogModel;
@@ -56,17 +58,22 @@ final class YamlFileModelManager implements FileModelManager {
     }
 
     /**
-     * Parses a YAML namespace specification file into a validated {@link NamespaceModel}.
+     * Parses a YAML domain specification file ({@code domain.yaml}) into a validated {@link NamespaceModel}
+     * bound to {@code catalog}, ignoring non-catalog domain metadata keys.
      *
-     * @param sourcePath path to the namespace YAML file
+     * @param catalog    non-null target catalog model supplied by the caller
+     * @param sourcePath path to the {@code domain.yaml} file
      * @return validated {@link NamespaceModel}
-     * @throws ModelParseException if the file is missing, unreadable, empty, malformed, or has unknown keys
+     * @throws InvalidCatalogModelException if {@code catalog} is null
+     * @throws ModelParseException          if the file is missing, unreadable, empty, or malformed YAML
      */
     @Override
-    public NamespaceModel parseNamespace(Path sourcePath) {
-        YamlNamespaceDto dto = readFile(sourcePath, YamlNamespaceDto.class, "namespace");
-        CatalogModel catalogModel = new CatalogModel(dto.catalog());
-        return new NamespaceModel(catalogModel, dto.namespace());
+    public NamespaceModel parseNamespace(CatalogModel catalog, Path sourcePath) {
+        if (catalog == null) {
+            throw new InvalidCatalogModelException("Catalog model must not be null");
+        }
+        YamlDomainDto dto = readFile(sourcePath, YamlDomainDto.class, "domain");
+        return new NamespaceModel(catalog, dto.domain());
     }
 
     /**
@@ -149,8 +156,8 @@ final class YamlFileModelManager implements FileModelManager {
             String description
     ) {}
 
-    private record YamlNamespaceDto(
-            String catalog,
-            String namespace
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record YamlDomainDto(
+            String domain
     ) {}
 }

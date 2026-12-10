@@ -62,10 +62,10 @@ class IcebergManagersTest {
         IcebergNamespaceManager namespaceManager = new IcebergNamespaceManager(devCatalog);
         IcebergTableManager tableManager = new IcebergTableManager(devCatalog);
 
-        Path namespaceYaml = resourcePath("/namespace.yaml");
+        Path domainYaml = resourcePath("/domain.yaml");
         Path tableYaml = resourcePath("/table.yaml");
 
-        assertThatThrownBy(() -> namespaceManager.namespaceExists(namespaceYaml))
+        assertThatThrownBy(() -> namespaceManager.namespaceExists(DATA_LAKE, domainYaml))
                 .isInstanceOf(CatalogNotFoundException.class)
                 .extracting(e -> ((CatalogNotFoundException) e).getCatalogModel())
                 .isEqualTo(DATA_LAKE);
@@ -73,7 +73,7 @@ class IcebergManagersTest {
                 .isInstanceOf(CatalogNotFoundException.class)
                 .extracting(e -> ((CatalogNotFoundException) e).getCatalogModel())
                 .isEqualTo(DATA_LAKE);
-        assertThatThrownBy(() -> namespaceManager.createNamespace(namespaceYaml))
+        assertThatThrownBy(() -> namespaceManager.createNamespace(DATA_LAKE, domainYaml))
                 .isInstanceOf(CatalogNotFoundException.class)
                 .extracting(e -> ((CatalogNotFoundException) e).getCatalogModel())
                 .isEqualTo(DATA_LAKE);
@@ -92,11 +92,11 @@ class IcebergManagersTest {
         IcebergNamespaceManager namespaceManager = new IcebergNamespaceManager(catalog);
         IcebergTableManager tableManager = new IcebergTableManager(catalog);
 
-        Path namespaceYaml = resourcePath("/namespace.yaml");
+        Path domainYaml = resourcePath("/domain.yaml");
         Path tableYaml = resourcePath("/table.yaml");
 
         // TC-007: Table creation fails strictly when namespace is missing (never auto-created)
-        assertThat(namespaceManager.namespaceExists(namespaceYaml)).isFalse();
+        assertThat(namespaceManager.namespaceExists(DATA_LAKE, domainYaml)).isFalse();
         assertThat(namespaceManager.namespaceExists(MARKET_DATA)).isFalse();
         assertThatThrownBy(() -> tableManager.createTable(tableYaml))
                 .isInstanceOf(NamespaceNotFoundException.class)
@@ -105,9 +105,9 @@ class IcebergManagersTest {
         assertThat(((SupportsNamespaces) catalog).namespaceExists(Namespace.of("market_data"))).isFalse();
 
         // TC-006: Namespace creation is idempotent and flips both namespaceExists overloads
-        assertThatCode(() -> namespaceManager.createNamespace(namespaceYaml)).doesNotThrowAnyException();
-        assertThatCode(() -> namespaceManager.createNamespace(namespaceYaml)).doesNotThrowAnyException();
-        assertThat(namespaceManager.namespaceExists(namespaceYaml)).isTrue();
+        assertThatCode(() -> namespaceManager.createNamespace(DATA_LAKE, domainYaml)).doesNotThrowAnyException();
+        assertThatCode(() -> namespaceManager.createNamespace(DATA_LAKE, domainYaml)).doesNotThrowAnyException();
+        assertThat(namespaceManager.namespaceExists(DATA_LAKE, domainYaml)).isTrue();
         assertThat(namespaceManager.namespaceExists(MARKET_DATA)).isTrue();
 
         // TC-008 & TC-010: Partitioned table creation happy path + idempotency
@@ -189,13 +189,13 @@ class IcebergManagersTest {
 
     @Test
     void tc012AbsorbsAlreadyExistsExceptionDuringConcurrentCreation() throws URISyntaxException {
-        Path namespaceYaml = resourcePath("/namespace.yaml");
+        Path domainYaml = resourcePath("/domain.yaml");
         Path tableYaml = resourcePath("/table.yaml");
 
         Catalog racingNsCatalog = stubNamespaceCatalog("data_lake", false, false,
                 new AlreadyExistsException("namespace created concurrently"), null);
         IcebergNamespaceManager namespaceManager = new IcebergNamespaceManager(racingNsCatalog);
-        assertThatCode(() -> namespaceManager.createNamespace(namespaceYaml)).doesNotThrowAnyException();
+        assertThatCode(() -> namespaceManager.createNamespace(DATA_LAKE, domainYaml)).doesNotThrowAnyException();
 
         Catalog racingTableCatalog = stubNamespaceCatalog("data_lake", true, false,
                 null, new AlreadyExistsException("table created concurrently"));
@@ -205,7 +205,7 @@ class IcebergManagersTest {
 
     @Test
     void tc013TranslatesNoSuchNamespaceRaceAndWrapsUnexpectedIcebergErrors() throws URISyntaxException {
-        Path namespaceYaml = resourcePath("/namespace.yaml");
+        Path domainYaml = resourcePath("/domain.yaml");
         Path tableYaml = resourcePath("/table.yaml");
 
         NoSuchNamespaceException toctouCause = new NoSuchNamespaceException("dropped concurrently");
@@ -223,7 +223,7 @@ class IcebergManagersTest {
         assertThatThrownBy(() -> failingNsManager.namespaceExists(MARKET_DATA))
                 .isInstanceOf(CatalogOperationException.class)
                 .hasCause(networkBoom);
-        assertThatThrownBy(() -> failingNsManager.createNamespace(namespaceYaml))
+        assertThatThrownBy(() -> failingNsManager.createNamespace(DATA_LAKE, domainYaml))
                 .isInstanceOf(CatalogOperationException.class)
                 .hasCause(networkBoom);
         assertThatThrownBy(() -> failingTableManager.createTable(tableYaml))

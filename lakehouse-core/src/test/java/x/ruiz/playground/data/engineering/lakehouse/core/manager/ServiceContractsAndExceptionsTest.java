@@ -79,7 +79,7 @@ class ServiceContractsAndExceptionsTest {
     @Test
     void tc015TemplateManagersEnforcePlatformCatalogNamespaceChecksAndIdempotencyViaYamlPaths()
             throws URISyntaxException {
-        Path namespaceYaml = resourcePath("/namespace.yaml");
+        Path domainYaml = resourcePath("/domain.yaml");
         Path tableYaml = resourcePath("/table.yaml");
 
         InMemoryStore store = new InMemoryStore();
@@ -87,7 +87,7 @@ class ServiceContractsAndExceptionsTest {
         TableManager tableManager = new InMemoryTableManager(store);
 
         // Catalog must be pre-provisioned by the platform; missing catalog must fail and never auto-create
-        assertThatThrownBy(() -> namespaceManager.namespaceExists(namespaceYaml))
+        assertThatThrownBy(() -> namespaceManager.namespaceExists(DATA_LAKE, domainYaml))
                 .isInstanceOf(CatalogNotFoundException.class)
                 .extracting(e -> ((CatalogNotFoundException) e).getCatalogModel())
                 .isEqualTo(DATA_LAKE);
@@ -95,7 +95,7 @@ class ServiceContractsAndExceptionsTest {
                 .isInstanceOf(CatalogNotFoundException.class)
                 .extracting(e -> ((CatalogNotFoundException) e).getCatalogModel())
                 .isEqualTo(DATA_LAKE);
-        assertThatThrownBy(() -> namespaceManager.createNamespace(namespaceYaml))
+        assertThatThrownBy(() -> namespaceManager.createNamespace(DATA_LAKE, domainYaml))
                 .isInstanceOf(CatalogNotFoundException.class)
                 .extracting(e -> ((CatalogNotFoundException) e).getCatalogModel())
                 .isEqualTo(DATA_LAKE);
@@ -111,17 +111,17 @@ class ServiceContractsAndExceptionsTest {
         store.provisionCatalog(DATA_LAKE);
 
         // Table creation must fail when namespace does not exist
-        assertThat(namespaceManager.namespaceExists(namespaceYaml)).isFalse();
+        assertThat(namespaceManager.namespaceExists(DATA_LAKE, domainYaml)).isFalse();
         assertThat(namespaceManager.namespaceExists(MARKET_DATA)).isFalse();
         assertThatThrownBy(() -> tableManager.createTable(tableYaml))
                 .isInstanceOf(NamespaceNotFoundException.class)
                 .extracting(e -> ((NamespaceNotFoundException) e).getNamespaceModel())
                 .isEqualTo(MARKET_DATA);
 
-        // Create namespace via Path: void + idempotent across repeated invocations
-        assertThatCode(() -> namespaceManager.createNamespace(namespaceYaml)).doesNotThrowAnyException();
-        assertThatCode(() -> namespaceManager.createNamespace(namespaceYaml)).doesNotThrowAnyException();
-        assertThat(namespaceManager.namespaceExists(namespaceYaml)).isTrue();
+        // Create namespace via CatalogModel + domain.yaml Path: void + idempotent across repeated invocations
+        assertThatCode(() -> namespaceManager.createNamespace(DATA_LAKE, domainYaml)).doesNotThrowAnyException();
+        assertThatCode(() -> namespaceManager.createNamespace(DATA_LAKE, domainYaml)).doesNotThrowAnyException();
+        assertThat(namespaceManager.namespaceExists(DATA_LAKE, domainYaml)).isTrue();
         assertThat(namespaceManager.namespaceExists(MARKET_DATA)).isTrue();
         assertThat(store.namespaces).hasSize(1);
 
@@ -140,7 +140,8 @@ class ServiceContractsAndExceptionsTest {
         assertThat(FileModelManager.class.isAssignableFrom(YamlFileModelManager.class)).isTrue();
 
         assertThat(FileModelManager.class.getDeclaredMethod("parseTable", Path.class)).isNotNull();
-        assertThat(FileModelManager.class.getDeclaredMethod("parseNamespace", Path.class)).isNotNull();
+        assertThat(FileModelManager.class.getDeclaredMethod("parseNamespace", CatalogModel.class, Path.class))
+                .isNotNull();
         assertThat(FileModelManager.class.getDeclaredMethod("readFile", Path.class, Class.class, String.class))
                 .isNotNull();
 
@@ -157,13 +158,18 @@ class ServiceContractsAndExceptionsTest {
         assertThat(Modifier.isProtected(doCreateTable.getModifiers())).isTrue();
         assertThat(Modifier.isAbstract(doCreateTable.getModifiers())).isTrue();
 
-        Method createNs = NamespaceManager.class.getDeclaredMethod("createNamespace", Path.class);
+        Method createNs = NamespaceManager.class.getDeclaredMethod("createNamespace", CatalogModel.class, Path.class);
         assertThat(Modifier.isPublic(createNs.getModifiers())).isTrue();
         assertThat(Modifier.isFinal(createNs.getModifiers())).isTrue();
 
-        Method nsExistsPath = NamespaceManager.class.getDeclaredMethod("namespaceExists", Path.class);
+        Method nsExistsPath = NamespaceManager.class.getDeclaredMethod("namespaceExists", CatalogModel.class, Path.class);
         assertThat(Modifier.isPublic(nsExistsPath.getModifiers())).isTrue();
         assertThat(Modifier.isFinal(nsExistsPath.getModifiers())).isTrue();
+
+        assertThatThrownBy(() -> NamespaceManager.class.getDeclaredMethod("createNamespace", Path.class))
+                .isInstanceOf(NoSuchMethodException.class);
+        assertThatThrownBy(() -> NamespaceManager.class.getDeclaredMethod("namespaceExists", Path.class))
+                .isInstanceOf(NoSuchMethodException.class);
 
         Method nsExistsSpec = NamespaceManager.class.getDeclaredMethod("namespaceExists", NamespaceModel.class);
         assertThat(Modifier.isPublic(nsExistsSpec.getModifiers())).isTrue();
@@ -206,11 +212,10 @@ class ServiceContractsAndExceptionsTest {
 
         Path missing = tempDir.resolve("missing.yaml");
         Path malformed = tempDir.resolve("malformed.yaml");
-        Files.writeString(malformed, "catalog: [broken");
-        Path badCatalog = tempDir.resolve("bad_catalog.yaml");
-        Files.writeString(badCatalog, """
-                catalog: bad.catalog
-                namespace: market_data
+        Files.writeString(malformed, "domain: [broken");
+        Path badDomain = tempDir.resolve("bad_domain.yaml");
+        Files.writeString(badDomain, """
+                domain: bad.domain
                 """);
         Path badTable = tempDir.resolve("bad_table.yaml");
         Files.writeString(badTable, """
@@ -224,21 +229,28 @@ class ServiceContractsAndExceptionsTest {
                     type: INVALID_TYPE
                 """);
 
-        // Null path, missing, malformed, and semantically invalid YAML must never reach subclass hooks
+        // Null catalog, null path, missing, malformed, and semantically invalid YAML must never reach subclass hooks
         assertThatThrownBy(() -> spyTableManager.createTable(null)).isInstanceOf(ModelParseException.class);
         assertThatThrownBy(() -> spyTableManager.createTable(missing)).isInstanceOf(ModelParseException.class);
         assertThatThrownBy(() -> spyTableManager.createTable(malformed)).isInstanceOf(ModelParseException.class);
         assertThatThrownBy(() -> spyTableManager.createTable(badTable)).isInstanceOf(InvalidTableModelException.class);
 
-        assertThatThrownBy(() -> spyNamespaceManager.createNamespace(null)).isInstanceOf(ModelParseException.class);
-        assertThatThrownBy(() -> spyNamespaceManager.createNamespace(missing)).isInstanceOf(ModelParseException.class);
-        assertThatThrownBy(() -> spyNamespaceManager.createNamespace(malformed)).isInstanceOf(ModelParseException.class);
-        assertThatThrownBy(() -> spyNamespaceManager.createNamespace(badCatalog))
+        assertThatThrownBy(() -> spyNamespaceManager.createNamespace(null, missing))
                 .isInstanceOf(InvalidCatalogModelException.class);
-
-        assertThatThrownBy(() -> spyNamespaceManager.namespaceExists((Path) null))
+        assertThatThrownBy(() -> spyNamespaceManager.createNamespace(DATA_LAKE, null))
                 .isInstanceOf(ModelParseException.class);
-        assertThatThrownBy(() -> spyNamespaceManager.namespaceExists(missing))
+        assertThatThrownBy(() -> spyNamespaceManager.createNamespace(DATA_LAKE, missing))
+                .isInstanceOf(ModelParseException.class);
+        assertThatThrownBy(() -> spyNamespaceManager.createNamespace(DATA_LAKE, malformed))
+                .isInstanceOf(ModelParseException.class);
+        assertThatThrownBy(() -> spyNamespaceManager.createNamespace(DATA_LAKE, badDomain))
+                .isInstanceOf(InvalidNamespaceModelException.class);
+
+        assertThatThrownBy(() -> spyNamespaceManager.namespaceExists((CatalogModel) null, missing))
+                .isInstanceOf(InvalidCatalogModelException.class);
+        assertThatThrownBy(() -> spyNamespaceManager.namespaceExists(DATA_LAKE, (Path) null))
+                .isInstanceOf(ModelParseException.class);
+        assertThatThrownBy(() -> spyNamespaceManager.namespaceExists(DATA_LAKE, missing))
                 .isInstanceOf(ModelParseException.class);
         assertThatThrownBy(() -> spyNamespaceManager.namespaceExists((NamespaceModel) null))
                 .isInstanceOf(InvalidNamespaceModelException.class);
@@ -272,7 +284,7 @@ class ServiceContractsAndExceptionsTest {
             }
 
             @Override
-            public NamespaceModel parseNamespace(Path sourcePath) {
+            public NamespaceModel parseNamespace(CatalogModel catalog, Path sourcePath) {
                 return null;
             }
 
@@ -303,9 +315,9 @@ class ServiceContractsAndExceptionsTest {
 
         assertThatThrownBy(() -> nullReturningTableManager.createTable(missing))
                 .isInstanceOf(InvalidTableModelException.class);
-        assertThatThrownBy(() -> nullReturningNamespaceManager.createNamespace(missing))
+        assertThatThrownBy(() -> nullReturningNamespaceManager.createNamespace(DATA_LAKE, missing))
                 .isInstanceOf(InvalidNamespaceModelException.class);
-        assertThatThrownBy(() -> nullReturningNamespaceManager.namespaceExists(missing))
+        assertThatThrownBy(() -> nullReturningNamespaceManager.namespaceExists(DATA_LAKE, missing))
                 .isInstanceOf(InvalidNamespaceModelException.class);
 
         assertThat(tableHookCalls).hasValue(0);

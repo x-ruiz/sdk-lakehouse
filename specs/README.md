@@ -15,4 +15,5 @@ Specs are decision records: once `Implemented` they are frozen. A later change i
 | [04](./04_iceberg_aws_plugin.md) | `lakehouse-iceberg-aws` SPI Plugin (Local MinIO & AWS REST) | `Approved` | 00, 03 | — |
 | [05](./05_iceberg_gcp_biglake_plugin.md) | `lakehouse-iceberg-gcp` BigLake REST SPI Plugin & Iceberg `1.10.1` Upgrade | `Approved` | 00, 03, 04 | — |
 | [07](./07_required_descriptions.md) | Required Table & Column Descriptions | `Implemented` | 01, 02 | 06 §3, §4.4 |
+| [08](./08_domain_yaml_namespace_manager.md) | `domain.yaml` Namespace Parsing & Pipeline Catalog Binding | `Implemented` | 01, 02, 03 | 02 §3, §4 |
 <!-- spec-index:end -->

@@ -50,9 +50,10 @@ class BigLakeRestCatalogIT {
             props.put(CatalogProperties.URI, uri);
         }
 
+        CatalogModel catalogModel = new CatalogModel(catalogName);
         Catalog catalog = IcebergCatalogFactory.loadCatalog(
                 GcpBigLakeCatalogProvider.BACKEND_TYPE,
-                new CatalogModel(catalogName),
+                catalogModel,
                 props
         );
 
@@ -60,12 +61,12 @@ class BigLakeRestCatalogIT {
             IcebergNamespaceManager namespaceManager = new IcebergNamespaceManager(catalog);
             IcebergTableManager tableManager = new IcebergTableManager(catalog);
 
-            Path namespaceYaml = resourcePath("/namespace.yaml");
+            Path domainYaml = resourcePath("/domain.yaml");
             Path tableYaml = resourcePath("/table.yaml");
 
-            namespaceManager.createNamespace(namespaceYaml);
-            namespaceManager.createNamespace(namespaceYaml);
-            assertThat(namespaceManager.namespaceExists(namespaceYaml)).isTrue();
+            namespaceManager.createNamespace(catalogModel, domainYaml);
+            namespaceManager.createNamespace(catalogModel, domainYaml);
+            assertThat(namespaceManager.namespaceExists(catalogModel, domainYaml)).isTrue();
 
             tableManager.createTable(tableYaml);
             tableManager.createTable(tableYaml);

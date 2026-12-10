@@ -1,5 +1,6 @@
 package x.ruiz.playground.data.engineering.lakehouse.core.manager;
 
+import x.ruiz.playground.data.engineering.lakehouse.core.model.CatalogModel;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.NamespaceModel;
 import x.ruiz.playground.data.engineering.lakehouse.core.model.TableModel;
 
@@ -22,12 +23,14 @@ interface FileModelManager {
     TableModel parseTable(Path sourcePath);
 
     /**
-     * Parses a namespace specification file into a validated {@link NamespaceModel}.
+     * Parses a domain specification file ({@code domain.yaml}) into a validated {@link NamespaceModel}
+     * bound to the pipeline-supplied {@code catalog}.
      *
-     * @param sourcePath path to the namespace specification file
+     * @param catalog    non-null target catalog model supplied by the caller
+     * @param sourcePath path to the domain specification file
      * @return validated {@link NamespaceModel}
      */
-    NamespaceModel parseNamespace(Path sourcePath);
+    NamespaceModel parseNamespace(CatalogModel catalog, Path sourcePath);
 
     /**
      * Reads and deserializes a specification file into an intermediate representation of {@code targetType}.

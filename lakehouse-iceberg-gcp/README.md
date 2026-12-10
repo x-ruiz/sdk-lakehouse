@@ -75,7 +75,7 @@ gcloud beta biglake iceberg catalogs create "$GCS_BUCKET" \
 > ```
 
 ### 4. Run the Opt-In Integration Test (`BigLakeRestCatalogIT`)
-Executes `BigLakeRestCatalogIT` against your live BigLake catalog using the YAML fixtures in `src/test/resources/` (`namespace.yaml` and `table.yaml`):
+Executes `BigLakeRestCatalogIT` against your live BigLake catalog using the YAML fixtures in `src/test/resources/` (`domain.yaml` and `table.yaml`):
 
 ```bash
 mvn test -pl lakehouse-iceberg-gcp -am \
@@ -88,7 +88,7 @@ mvn test -pl lakehouse-iceberg-gcp -am \
 This verifies end-to-end:
 1. `ServiceLoader` discovers `GcpBigLakeCatalogProvider` (`"gcp_biglake"`) with zero AWS JARs on the classpath.
 2. `GoogleAuthManager` authenticates to `https://biglake.googleapis.com/iceberg/v1/restcatalog` via ADC with `x-goog-user-project: $GCP_PROJECT`.
-3. `IcebergNamespaceManager` parses `namespace.yaml` and creates `market_data` idempotently.
+3. `IcebergNamespaceManager` parses `domain.yaml` (bound to the configured `CatalogModel`) and creates `market_data` idempotently.
 4. `IcebergTableManager` parses `table.yaml` and creates partitioned table `market_data.transactions` (`DECIMAL(38, 9)` + `DATE` identity partition) idempotently.
 
 ### 5. Verify & Clean Up Resources
