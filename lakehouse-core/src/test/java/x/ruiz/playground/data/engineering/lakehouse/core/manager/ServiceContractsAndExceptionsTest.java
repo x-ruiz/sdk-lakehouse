@@ -217,8 +217,10 @@ class ServiceContractsAndExceptionsTest {
                 catalog: data_lake
                 namespace: market_data
                 tableName: transactions
+                description: Test table.
                 columns:
                   - name: id
+                    description: Test column.
                     type: INVALID_TYPE
                 """);
 

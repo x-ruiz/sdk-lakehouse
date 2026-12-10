@@ -140,6 +140,7 @@ columns:
   - name: date
     type: DATE
     nullable: false
+    description: Settlement date.
   - name: id
     type: BIGINT
     nullable: false
@@ -147,10 +148,11 @@ columns:
   - name: amount
     type: DECIMAL(18,4)
     nullable: true
+    description: Settled amount in account currency.
 partitionColumn: date
 ```
 
-*Supported types:* `STRING`, `INT`, `BIGINT`, `FLOAT`, `DOUBLE`, `DECIMAL(p,s)` (required, `1 ≤ p ≤ 38`, `0 ≤ s ≤ p`), `BOOLEAN`, `DATE`, `TIME`, `TIMESTAMP` (Iceberg `timestamptz`), `TIMESTAMP_NTZ` (Iceberg `timestamp`), `BINARY`, `UUID`. Optional table and column `description` (1–1024 characters) become the Iceberg `comment` table property and field doc. Omitted `nullable` defaults to `true`; omitted `partitionColumn` creates an unpartitioned table.
+*Supported types:* `STRING`, `INT`, `BIGINT`, `FLOAT`, `DOUBLE`, `DECIMAL(p,s)` (required, `1 ≤ p ≤ 38`, `0 ≤ s ≤ p`), `BOOLEAN`, `DATE`, `TIME`, `TIMESTAMP` (Iceberg `timestamptz`), `TIMESTAMP_NTZ` (Iceberg `timestamp`), `BINARY`, `UUID`. Required table and column `description` (1–1024 characters, every table and every column) become the Iceberg `comment` table property and field doc. Omitted `nullable` defaults to `true`; omitted `partitionColumn` creates an unpartitioned table.
 
 ---
 
@@ -208,4 +210,5 @@ mvn test -pl lakehouse-iceberg-gcp -am \
 
 | Date | Change | Scope / Details |
 | :--- | :--- | :--- |
+| `2026-12-07` | **Required descriptions** | Table and column `description` are now mandatory and enforced in `TableModel`/`ColumnModel`; the description-less constructors are removed (breaking); `Spec 07`. |
 | `2026-12-07` | **Parameterized column types and descriptions** | Added `FLOAT`, `TIME`, `TIMESTAMP_NTZ`, `BINARY`, `UUID`, required `DECIMAL(p,s)` (bare `DECIMAL` is now rejected, breaking), and optional table/column descriptions mapped to Iceberg; `Spec 06`. |

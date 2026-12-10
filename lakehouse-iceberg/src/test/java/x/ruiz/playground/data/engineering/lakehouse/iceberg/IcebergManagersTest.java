@@ -147,10 +147,13 @@ class IcebergManagersTest {
                 catalog: data_lake
                 namespace: market_data
                 tableName: quotes
+                description: Test table.
                 columns:
                   - name: symbol
+                    description: Test column.
                     type: STRING
                   - name: event_ts
+                    description: Test column.
                     type: TIMESTAMP
                     nullable: false
                 """);
@@ -173,6 +176,7 @@ class IcebergManagersTest {
                     type: DECIMAL(18,4)
                     description: Column doc.
                   - name: ntz
+                    description: Test column.
                     type: TIMESTAMP_NTZ
                 """);
         tableManager.createTable(describedYaml);

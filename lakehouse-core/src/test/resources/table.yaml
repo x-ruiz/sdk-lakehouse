@@ -1,14 +1,18 @@
 catalog: data_lake
 namespace: market_data
 tableName: transactions
+description: Test table.
 columns:
   - name: date
+    description: Test column.
     type: DATE
     nullable: false
   - name: id
+    description: Test column.
     type: BIGINT
     nullable: false
   - name: amount
+    description: Test column.
     type: DECIMAL(38,9)
     nullable: true
 partitionColumn: date

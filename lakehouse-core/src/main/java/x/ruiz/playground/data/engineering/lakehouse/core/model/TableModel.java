@@ -17,7 +17,7 @@ import java.util.Optional;
  *
  * @param namespace       non-null owning namespace specification
  * @param name            validated table identifier matching {@link LakehouseModel#VALID_IDENTIFIER}
- * @param description     optional documentation, 1 to 1024 non-blank characters, or {@code null}
+ * @param description     required documentation, 1 to 1024 non-blank characters
  * @param columns         non-empty list of unique, non-null {@link ColumnModel} definitions
  * @param partitionColumn optional identity partition column name ({@code null} for unpartitioned tables)
  */
@@ -28,19 +28,6 @@ public record TableModel(
         List<ColumnModel> columns,
         String partitionColumn
 ) implements LakehouseModel {
-
-    /**
-     * Creates a table model without a description (equivalent to passing {@code null} for it).
-     *
-     * @param namespace       non-null owning namespace specification
-     * @param name            validated table identifier
-     * @param columns         non-empty list of unique, non-null {@link ColumnModel} definitions
-     * @param partitionColumn optional identity partition column name ({@code null} for unpartitioned tables)
-     */
-    public TableModel(
-            NamespaceModel namespace, String name, List<ColumnModel> columns, String partitionColumn) {
-        this(namespace, name, null, columns, partitionColumn);
-    }
 
     /**
      * Validates table composition, column uniqueness, and optional partition column membership,

@@ -19,14 +19,14 @@ class TableModelTest {
     private static final NamespaceModel MARKET_DATA = new NamespaceModel(DATA_LAKE, "market_data");
 
     private static final List<ColumnModel> SAMPLE_COLUMNS = List.of(
-            new ColumnModel("date", DataType.parse("DATE"), false),
-            new ColumnModel("id", DataType.parse("BIGINT"), false),
-            new ColumnModel("amount", DataType.parse("DECIMAL(38,9)"), true)
+            new ColumnModel("date", DataType.parse("DATE"), false, "Test column."),
+            new ColumnModel("id", DataType.parse("BIGINT"), false, "Test column."),
+            new ColumnModel("amount", DataType.parse("DECIMAL(38,9)"), true, "Test column.")
     );
 
     @Test
     void composesNamespaceModelAndExposesCatalogAndFqn() {
-        TableModel spec = new TableModel(MARKET_DATA, "transactions", SAMPLE_COLUMNS, "date");
+        TableModel spec = new TableModel(MARKET_DATA, "transactions", "Test table.", SAMPLE_COLUMNS, "date");
 
         assertThat(spec).isInstanceOf(LakehouseModel.class);
         assertThat(spec.catalog()).isEqualTo(DATA_LAKE);
@@ -40,7 +40,7 @@ class TableModelTest {
 
     @Test
     void partitionColumnMatchesExistingColumnCaseInsensitivelyAndNormalizesToCanonicalName() {
-        TableModel spec = new TableModel(MARKET_DATA, "transactions", SAMPLE_COLUMNS, "DATE");
+        TableModel spec = new TableModel(MARKET_DATA, "transactions", "Test table.", SAMPLE_COLUMNS, "DATE");
 
         assertThat(spec.isPartitioned()).isTrue();
         assertThat(spec.partitionColumn()).isEqualTo("date");
@@ -49,7 +49,7 @@ class TableModelTest {
 
     @Test
     void unpartitionedTableModelAllowsNullPartitionColumn() {
-        TableModel spec = new TableModel(MARKET_DATA, "transactions", SAMPLE_COLUMNS, null);
+        TableModel spec = new TableModel(MARKET_DATA, "transactions", "Test table.", SAMPLE_COLUMNS, null);
 
         assertThat(spec.isPartitioned()).isFalse();
         assertThat(spec.partitionColumnOptional()).isEmpty();
@@ -57,7 +57,7 @@ class TableModelTest {
 
     @Test
     void rejectsNullNamespaceModel() {
-        assertThatThrownBy(() -> new TableModel(null, "transactions", SAMPLE_COLUMNS, "date"))
+        assertThatThrownBy(() -> new TableModel(null, "transactions", "Test table.", SAMPLE_COLUMNS, "date"))
                 .isInstanceOf(InvalidTableModelException.class)
                 .isInstanceOf(LakehouseException.class);
     }
@@ -66,48 +66,48 @@ class TableModelTest {
     @NullAndEmptySource
     @ValueSource(strings = {"   ", "bad.table", "table name", "9table", "bad-table", "name$"})
     void rejectsInvalidTableName(String badName) {
-        assertThatThrownBy(() -> new TableModel(MARKET_DATA, badName, SAMPLE_COLUMNS, null))
+        assertThatThrownBy(() -> new TableModel(MARKET_DATA, badName, "Test table.", SAMPLE_COLUMNS, null))
                 .isInstanceOf(InvalidTableModelException.class)
                 .isInstanceOf(LakehouseException.class);
     }
 
     @Test
     void rejectsNullOrEmptyColumns() {
-        assertThatThrownBy(() -> new TableModel(MARKET_DATA, "transactions", null, null))
+        assertThatThrownBy(() -> new TableModel(MARKET_DATA, "transactions", "Test table.", null, null))
                 .isInstanceOf(InvalidTableModelException.class);
 
-        assertThatThrownBy(() -> new TableModel(MARKET_DATA, "transactions", List.of(), null))
+        assertThatThrownBy(() -> new TableModel(MARKET_DATA, "transactions", "Test table.", List.of(), null))
                 .isInstanceOf(InvalidTableModelException.class);
     }
 
     @Test
     void rejectsNullColumnEntry() {
         List<ColumnModel> withNull = new ArrayList<>();
-        withNull.add(new ColumnModel("id", DataType.parse("BIGINT"), false));
+        withNull.add(new ColumnModel("id", DataType.parse("BIGINT"), false, "Test column."));
         withNull.add(null);
 
-        assertThatThrownBy(() -> new TableModel(MARKET_DATA, "transactions", withNull, null))
+        assertThatThrownBy(() -> new TableModel(MARKET_DATA, "transactions", "Test table.", withNull, null))
                 .isInstanceOf(InvalidTableModelException.class);
     }
 
     @Test
     void rejectsDuplicateColumnNamesCaseInsensitively() {
         List<ColumnModel> duplicates = List.of(
-                new ColumnModel("id", DataType.parse("BIGINT"), false),
-                new ColumnModel("ID", DataType.parse("STRING"), true)
+                new ColumnModel("id", DataType.parse("BIGINT"), false, "Test column."),
+                new ColumnModel("ID", DataType.parse("STRING"), true, "Test column.")
         );
 
-        assertThatThrownBy(() -> new TableModel(MARKET_DATA, "transactions", duplicates, null))
+        assertThatThrownBy(() -> new TableModel(MARKET_DATA, "transactions", "Test table.", duplicates, null))
                 .isInstanceOf(InvalidTableModelException.class)
                 .hasMessageContaining("ID");
     }
 
     @Test
     void rejectsBlankOrNonExistentPartitionColumn() {
-        assertThatThrownBy(() -> new TableModel(MARKET_DATA, "transactions", SAMPLE_COLUMNS, "   "))
+        assertThatThrownBy(() -> new TableModel(MARKET_DATA, "transactions", "Test table.", SAMPLE_COLUMNS, "   "))
                 .isInstanceOf(InvalidTableModelException.class);
 
-        assertThatThrownBy(() -> new TableModel(MARKET_DATA, "transactions", SAMPLE_COLUMNS, "non_existent"))
+        assertThatThrownBy(() -> new TableModel(MARKET_DATA, "transactions", "Test table.", SAMPLE_COLUMNS, "non_existent"))
                 .isInstanceOf(InvalidTableModelException.class)
                 .hasMessageContaining("non_existent");
     }
@@ -115,12 +115,25 @@ class TableModelTest {
     @Test
     void defensivelyCopiesColumnsAndReturnsUnmodifiableList() {
         List<ColumnModel> mutable = new ArrayList<>(SAMPLE_COLUMNS);
-        TableModel spec = new TableModel(MARKET_DATA, "transactions", mutable, "date");
+        TableModel spec = new TableModel(MARKET_DATA, "transactions", "Test table.", mutable, "date");
 
-        mutable.add(new ColumnModel("extra", DataType.parse("STRING"), true));
+        mutable.add(new ColumnModel("extra", DataType.parse("STRING"), true, "Test column."));
 
         assertThat(spec.columns()).hasSize(3);
-        assertThatThrownBy(() -> spec.columns().add(new ColumnModel("mutated", DataType.parse("INT"), true)))
+        assertThatThrownBy(() -> spec.columns().add(new ColumnModel("mutated", DataType.parse("INT"), true, "Test column.")))
                 .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void tc002RejectsMissingTableDescription() {
+        assertThatThrownBy(() -> new TableModel(MARKET_DATA, "transactions", null, SAMPLE_COLUMNS, null))
+                .isInstanceOf(InvalidTableModelException.class)
+                .hasMessageContaining("transactions");
+    }
+
+    @Test
+    void tc005RecordsHaveNoDescriptionLessConstructors() {
+        assertThat(TableModel.class.getConstructors()).allSatisfy(c -> assertThat(c.getParameterCount()).isEqualTo(5));
+        assertThat(ColumnModel.class.getConstructors()).allSatisfy(c -> assertThat(c.getParameterCount()).isEqualTo(4));
     }
 }

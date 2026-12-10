@@ -48,9 +48,9 @@ class YamlFileModelManagerTest {
         assertThat(spec.partitionColumn()).isEqualTo("date");
         assertThat(spec.partitionColumnOptional()).contains("date");
         assertThat(spec.columns()).containsExactly(
-                new ColumnModel("date", DataType.parse("DATE"), false),
-                new ColumnModel("id", DataType.parse("BIGINT"), false),
-                new ColumnModel("amount", DataType.parse("DECIMAL(38,9)"), true)
+                new ColumnModel("date", DataType.parse("DATE"), false, "Test column."),
+                new ColumnModel("id", DataType.parse("BIGINT"), false, "Test column."),
+                new ColumnModel("amount", DataType.parse("DECIMAL(38,9)"), true, "Test column.")
         );
     }
 
@@ -61,10 +61,13 @@ class YamlFileModelManagerTest {
                 catalog: data_lake
                 namespace: market_data
                 tableName: quotes
+                description: Test table.
                 columns:
                   - name: symbol
+                    description: Test column.
                     type: STRING
                   - name: price
+                    description: Test column.
                     type: DOUBLE
                     nullable: false
                 """);
@@ -74,8 +77,8 @@ class YamlFileModelManagerTest {
         assertThat(spec.isPartitioned()).isFalse();
         assertThat(spec.partitionColumnOptional()).isEmpty();
         assertThat(spec.columns()).containsExactly(
-                new ColumnModel("symbol", DataType.parse("STRING"), true),
-                new ColumnModel("price", DataType.parse("DOUBLE"), false)
+                new ColumnModel("symbol", DataType.parse("STRING"), true, "Test column."),
+                new ColumnModel("price", DataType.parse("DOUBLE"), false, "Test column.")
         );
     }
 
@@ -86,18 +89,21 @@ class YamlFileModelManagerTest {
                 catalog: data_lake
                 namespace: market_data
                 tableName: events
+                description: Test table.
                 columns:
                   - name: event_date
+                    description: Test column.
                     type: " date "
                   - name: event_id
+                    description: Test column.
                     type: bigint
                 """);
 
         TableModel spec = fileModelManager.parseTable(yaml);
 
         assertThat(spec.columns()).containsExactly(
-                new ColumnModel("event_date", DataType.parse("DATE"), true),
-                new ColumnModel("event_id", DataType.parse("BIGINT"), true)
+                new ColumnModel("event_date", DataType.parse("DATE"), true, "Test column."),
+                new ColumnModel("event_id", DataType.parse("BIGINT"), true, "Test column.")
         );
     }
 
@@ -108,8 +114,10 @@ class YamlFileModelManagerTest {
                 catalog: data_lake
                 namespace: market_data
                 tableName: bad_types
+                description: Test table.
                 columns:
                   - name: col1
+                    description: Test column.
                     type: VARCHR
                 """);
 
@@ -125,8 +133,10 @@ class YamlFileModelManagerTest {
                 catalog: bad.catalog
                 namespace: market_data
                 tableName: transactions
+                description: Test table.
                 columns:
                   - name: id
+                    description: Test column.
                     type: BIGINT
                 """);
         assertThatThrownBy(() -> fileModelManager.parseTable(badCatalog))
@@ -137,8 +147,10 @@ class YamlFileModelManagerTest {
                 catalog: data_lake
                 namespace: bad namespace
                 tableName: transactions
+                description: Test table.
                 columns:
                   - name: id
+                    description: Test column.
                     type: BIGINT
                 """);
         assertThatThrownBy(() -> fileModelManager.parseTable(badNamespace))
@@ -152,8 +164,10 @@ class YamlFileModelManagerTest {
                 catalog: data_lake
                 namespace: market_data
                 tableName: transactions
+                description: Test table.
                 columns:
                   - name: id
+                    description: Test column.
                     type: BIGINT
                   - null
                 """);
@@ -165,8 +179,10 @@ class YamlFileModelManagerTest {
                 catalog: data_lake
                 namespace: market_data
                 tableName: transactions
+                description: Test table.
                 columns:
                   - name: id
+                    description: Test column.
                     type: BIGINT
                 partitionColumn: missing_col
                 """);
@@ -182,8 +198,10 @@ class YamlFileModelManagerTest {
                 catalog: data_lake
                 namespace: market_data
                 tableName: transactions
+                description: Test table.
                 columns:
                   - name: date
+                    description: Test column.
                     type: DATE
                 partitonColumn: date
                 """);
@@ -307,8 +325,10 @@ class YamlFileModelManagerTest {
                     nullable: false
                     description: Exchange ticker symbol.
                   - name: close_price
+                    description: Test column.
                     type: DECIMAL(18,4)
                   - name: market_open_local
+                    description: Test column.
                     type: TIMESTAMP_NTZ
                 """);
 
@@ -317,8 +337,8 @@ class YamlFileModelManagerTest {
         assertThat(spec.description()).isEqualTo("End-of-day price and volume per listed security.");
         assertThat(spec.columns()).containsExactly(
                 new ColumnModel("ticker", DataType.parse("STRING"), false, "Exchange ticker symbol."),
-                new ColumnModel("close_price", DataType.parse("DECIMAL(18,4)"), true),
-                new ColumnModel("market_open_local", DataType.parse("TIMESTAMP_NTZ"), true)
+                new ColumnModel("close_price", DataType.parse("DECIMAL(18,4)"), true, "Test column."),
+                new ColumnModel("market_open_local", DataType.parse("TIMESTAMP_NTZ"), true, "Test column.")
         );
     }
 
@@ -329,8 +349,10 @@ class YamlFileModelManagerTest {
                 catalog: bronze
                 namespace: ns
                 tableName: t
+                description: Test table.
                 columns:
                   - name: amount
+                    description: Test column.
                     type: DECIMAL
                 """);
 
@@ -349,11 +371,48 @@ class YamlFileModelManagerTest {
                 description: "   "
                 columns:
                   - name: id
+                    description: Test column.
                     type: INT
                 """);
 
         assertThatThrownBy(() -> fileModelManager.parseTable(yaml))
                 .isInstanceOf(InvalidTableModelException.class);
+    }
+
+    @Test
+    void tc001RejectsColumnWithoutDescriptionNamingTheColumn(@TempDir Path tempDir) throws IOException {
+        Path yaml = tempDir.resolve("no_column_description.yaml");
+        Files.writeString(yaml, """
+                catalog: bronze
+                namespace: ns
+                tableName: t
+                description: Test table.
+                columns:
+                  - name: amount
+                    type: INT
+                """);
+
+        assertThatThrownBy(() -> fileModelManager.parseTable(yaml))
+                .isInstanceOf(InvalidTableModelException.class)
+                .hasMessageContaining("amount");
+    }
+
+    @Test
+    void tc002RejectsTableWithoutDescription(@TempDir Path tempDir) throws IOException {
+        Path yaml = tempDir.resolve("no_table_description.yaml");
+        Files.writeString(yaml, """
+                catalog: bronze
+                namespace: ns
+                tableName: orders
+                columns:
+                  - name: id
+                    type: INT
+                    description: Test column.
+                """);
+
+        assertThatThrownBy(() -> fileModelManager.parseTable(yaml))
+                .isInstanceOf(InvalidTableModelException.class)
+                .hasMessageContaining("orders");
     }
 
     private static Path resourcePath(String resource) throws URISyntaxException {

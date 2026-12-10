@@ -74,10 +74,7 @@ public final class IcebergTableManager extends TableManager {
             }
             Schema schema = IcebergTypeMapper.toIcebergSchema(model.columns());
             PartitionSpec partitionSpec = IcebergTypeMapper.toPartitionSpec(schema, model);
-            Map<String, String> properties = model.description() == null
-                    ? Map.of()
-                    : Map.of("comment", model.description());
-            catalog.createTable(tableId, schema, partitionSpec, properties);
+            catalog.createTable(tableId, schema, partitionSpec, Map.of("comment", model.description()));
             LOGGER.info("Created Iceberg table: {}", model.fullyQualifiedName());
         } catch (AlreadyExistsException e) {
             LOGGER.info("Table created concurrently (idempotent no-op): {}", model.fullyQualifiedName());

@@ -25,17 +25,17 @@ class IcebergTypeMapperTest {
         CatalogModel catalog = new CatalogModel("data_lake");
         NamespaceModel namespace = new NamespaceModel(catalog, "market_data");
         List<ColumnModel> columns = List.of(
-                new ColumnModel("c_string", DataType.parse("STRING"), false),
-                new ColumnModel("c_int", DataType.parse("INT"), true),
-                new ColumnModel("c_bigint", DataType.parse("BIGINT"), false),
-                new ColumnModel("c_double", DataType.parse("DOUBLE"), true),
-                new ColumnModel("c_boolean", DataType.parse("BOOLEAN"), false),
-                new ColumnModel("c_date", DataType.parse("DATE"), false),
-                new ColumnModel("c_timestamp", DataType.parse("TIMESTAMP"), true),
-                new ColumnModel("c_decimal", DataType.parse("DECIMAL(38,9)"), true)
+                new ColumnModel("c_string", DataType.parse("STRING"), false, "Test column."),
+                new ColumnModel("c_int", DataType.parse("INT"), true, "Test column."),
+                new ColumnModel("c_bigint", DataType.parse("BIGINT"), false, "Test column."),
+                new ColumnModel("c_double", DataType.parse("DOUBLE"), true, "Test column."),
+                new ColumnModel("c_boolean", DataType.parse("BOOLEAN"), false, "Test column."),
+                new ColumnModel("c_date", DataType.parse("DATE"), false, "Test column."),
+                new ColumnModel("c_timestamp", DataType.parse("TIMESTAMP"), true, "Test column."),
+                new ColumnModel("c_decimal", DataType.parse("DECIMAL(38,9)"), true, "Test column.")
         );
-        TableModel partitionedTable = new TableModel(namespace, "all_types", columns, "c_date");
-        TableModel unpartitionedTable = new TableModel(namespace, "unpartitioned", columns, null);
+        TableModel partitionedTable = new TableModel(namespace, "all_types", "Test table.", columns, "c_date");
+        TableModel unpartitionedTable = new TableModel(namespace, "unpartitioned", "Test table.", columns, null);
 
         Schema schema = IcebergTypeMapper.toIcebergSchema(columns);
         assertThat(schema.columns()).hasSize(8);
@@ -92,10 +92,10 @@ class IcebergTypeMapperTest {
     void tc008ColumnDescriptionBecomesFieldDoc() {
         Schema schema = IcebergTypeMapper.toIcebergSchema(List.of(
                 new ColumnModel("id", DataType.parse("INT"), false, "Primary key."),
-                new ColumnModel("name", DataType.parse("STRING"), true)));
+                new ColumnModel("name", DataType.parse("STRING"), true, "Test column.")));
 
         assertThat(schema.columns().get(0).doc()).isEqualTo("Primary key.");
-        assertThat(schema.columns().get(1).doc()).isNull();
+        assertThat(schema.columns().get(1).doc()).isEqualTo("Test column.");
     }
 
     @Test

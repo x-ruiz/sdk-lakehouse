@@ -11,15 +11,15 @@ import x.ruiz.playground.data.engineering.lakehouse.core.exception.InvalidTableM
  * @param name        validated column identifier matching {@link LakehouseModel#VALID_IDENTIFIER}
  * @param type        non-null {@link DataType}
  * @param nullable    whether the column permits {@code null} values
- * @param description optional documentation, 1 to 1024 non-blank characters, or {@code null}
+ * @param description required documentation, 1 to 1024 non-blank characters
  */
 public record ColumnModel(String name, DataType type, boolean nullable, String description) {
 
     /**
-     * Validates the column name, type, and optional description.
+     * Validates the column name, type, and required description.
      *
      * @throws InvalidTableModelException if {@code name} is invalid, {@code type} is null, or
-     *                                    {@code description} is blank or too long
+     *                                    {@code description} is missing, blank, or too long
      */
     public ColumnModel {
         LakehouseModel.validateIdentifier("column name", name, InvalidTableModelException::new);
@@ -27,16 +27,5 @@ public record ColumnModel(String name, DataType type, boolean nullable, String d
             throw new InvalidTableModelException("Column type must not be null for column '" + name + "'");
         }
         Descriptions.validate("column '" + name + "'", description);
-    }
-
-    /**
-     * Creates a column model without a description (equivalent to passing {@code null} for it).
-     *
-     * @param name     validated column identifier
-     * @param type     non-null {@link DataType}
-     * @param nullable whether the column permits {@code null} values
-     */
-    public ColumnModel(String name, DataType type, boolean nullable) {
-        this(name, type, nullable, null);
     }
 }
