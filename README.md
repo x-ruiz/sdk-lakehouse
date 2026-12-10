@@ -163,6 +163,55 @@ partitionColumn: date
 
 ---
 
+## Calling the SDK
+
+### From a pipeline / GitHub Actions (CLI)
+
+`lakehouse-iceberg` ships a cloud-agnostic CLI (`LakehouseCli`; `Main` delegates to it). It discovers `domain.yaml` / `domain.yml` and `table.yaml` / `table.yml` / `table_*.yaml` / `table_*.yml` files, creates **all namespaces first, then all tables**, and is idempotent, so it is safe to run over the whole repo on every merge. The catalog name, backend, and credentials come from the pipeline, never from YAML.
+
+| Flag | Env fallback | Required | Notes |
+| :--- | :--- | :--- | :--- |
+| `--backend <id>` | `LAKEHOUSE_CATALOG_BACKEND` | Yes | `in_memory`, `generic`, `local_minio`, `aws_rest`, `gcp_biglake` |
+| `--catalog <name>` | `LAKEHOUSE_CATALOG_NAME` | Yes | Must equal the `catalog` in every table YAML |
+| `--prop key=value` (repeatable) | `LAKEHOUSE_PROP_<KEY>` (`_` becomes `.`, lowercased) | Backend-dependent | Overrides `--props-file`, which overrides env |
+| `--props-file <path>` | — | No | Java `.properties` file |
+| `--root <dir>` | — | One of `--root` / `--files` | Walks the tree (skips `.git`); no matches is a no-op exit `0` |
+| `--files <path...>` | — | One of `--root` / `--files` | Explicit paths, e.g. from `git diff`; missing paths fail fast |
+
+Exit code is `0` on success and non-zero on bad arguments, parse or validation errors, or catalog errors; the offending file path is printed to stderr.
+
+```bash
+mvn -q package -DskipTests
+# Cloud plugin JARs (aws / gcp) go on the classpath next to lakehouse-iceberg to enable their backends.
+java -cp "lakehouse-iceberg/target/lakehouse-iceberg-1.0-SNAPSHOT.jar" \
+  x.ruiz.playground.data.engineering.lakehouse.iceberg.LakehouseCli \
+  --backend in_memory --catalog data_lake --root ./data-repo
+```
+
+Example workflow step (BigLake; cloud auth handled by `google-github-actions/auth`):
+
+```yaml
+- run: |
+    java -cp "lakehouse-iceberg-1.0-SNAPSHOT.jar:lakehouse-iceberg-gcp-1.0-SNAPSHOT.jar" \
+      x.ruiz.playground.data.engineering.lakehouse.iceberg.LakehouseCli \
+      --backend gcp_biglake --catalog "${{ vars.CATALOG_NAME }}" \
+      --prop warehouse="${{ vars.WAREHOUSE }}" --prop gcp.project="${{ vars.GCP_PROJECT }}" \
+      --root data-repo
+```
+
+Check each backend's provider for its required property keys.
+
+### From Java
+
+```java
+CatalogModel catalog = new CatalogModel("data_lake");
+Catalog iceberg = IcebergCatalogFactory.loadCatalog("in_memory", catalog, Map.of());
+new IcebergNamespaceManager(iceberg).createNamespace(catalog, Path.of("domain.yaml"));
+new IcebergTableManager(iceberg).createTable(Path.of("table_transactions.yaml"));
+```
+
+---
+
 ## Build, Test & Local Sandbox
 
 ### 1. Run All Unit Tests & Strict Javadoc Validation (No Docker / Cloud Creds Needed)
@@ -213,6 +262,7 @@ mvn test -pl lakehouse-iceberg-gcp -am \
 - [specs/06_column_types_and_documentation.md](specs/06_column_types_and_documentation.md) — Parameterized column types (`DECIMAL(p,s)`, `FLOAT`, `TIME`, `TIMESTAMP_NTZ`, `BINARY`, `UUID`) and documentation.
 - [specs/07_required_descriptions.md](specs/07_required_descriptions.md) — Mandatory table and column descriptions.
 - [specs/08_domain_yaml_namespace_manager.md](specs/08_domain_yaml_namespace_manager.md) — `domain.yaml` namespace parsing and pipeline-supplied `CatalogModel` binding.
+- [specs/09_pipeline_cli_and_github_actions_bridge.md](specs/09_pipeline_cli_and_github_actions_bridge.md) — Pipeline CLI, multi-table `table_*` discovery, and two-phase apply.
 
 ---
 
@@ -220,6 +270,7 @@ mvn test -pl lakehouse-iceberg-gcp -am \
 
 | Date | Change | Scope / Details |
 | :--- | :--- | :--- |
+| `2026-12-09` | **Pipeline CLI** | Added `LakehouseCli` in `lakehouse-iceberg` (flags/env/props config, `table_*` discovery, two-phase namespaces-then-tables apply, CI exit codes); `Main` delegates to it; `Spec 09`. |
 | `2026-12-09` | **`domain.yaml` namespace parsing** | Replaced `namespace.yaml` with `domain.yaml` in `NamespaceManager` (`createNamespace(CatalogModel, Path)` / `namespaceExists(CatalogModel, Path)`); `domain` maps to the namespace name, `CatalogModel` comes from the pipeline, and extra domain metadata keys are ignored (breaking); `Spec 08`. |
 | `2026-12-07` | **Required descriptions** | Table and column `description` are now mandatory and enforced in `TableModel`/`ColumnModel`; the description-less constructors are removed (breaking); `Spec 07`. |
 | `2026-12-07` | **Parameterized column types and descriptions** | Added `FLOAT`, `TIME`, `TIMESTAMP_NTZ`, `BINARY`, `UUID`, required `DECIMAL(p,s)` (bare `DECIMAL` is now rejected, breaking), and optional table/column descriptions mapped to Iceberg; `Spec 06`. |

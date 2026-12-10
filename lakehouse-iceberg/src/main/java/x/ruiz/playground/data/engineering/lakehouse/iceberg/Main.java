@@ -1,10 +1,7 @@
 package x.ruiz.playground.data.engineering.lakehouse.iceberg;
 
-import x.ruiz.playground.data.engineering.lakehouse.core.model.CatalogModel;
-import x.ruiz.playground.data.engineering.lakehouse.core.model.NamespaceModel;
-
 /**
- * Minimal CLI entry point placeholder for local smoke runs.
+ * Default JVM entry point delegating to {@link LakehouseCli}.
  */
 public final class Main {
 
@@ -12,13 +9,12 @@ public final class Main {
     }
 
     /**
-     * Runs a minimal identity smoke print.
+     * Delegates CLI execution to {@link LakehouseCli#main(String[])}.
      *
-     * @param args command-line arguments (unused)
+     * @param args CLI flags ({@code --backend}, {@code --catalog}, {@code --prop}, {@code --props-file},
+     *             {@code --root}, {@code --files})
      */
     public static void main(String[] args) {
-        CatalogModel catalogModel = new CatalogModel("data_lake");
-        NamespaceModel namespaceModel = new NamespaceModel(catalogModel, "market_data");
-        System.out.println(namespaceModel.fullyQualifiedName());
+        LakehouseCli.main(args);
     }
 }
