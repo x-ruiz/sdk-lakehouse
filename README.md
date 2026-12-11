@@ -169,6 +169,8 @@ partitionColumn: date
 
 `lakehouse-iceberg` ships a cloud-agnostic CLI (`LakehouseCli`; `Main` delegates to it). Each invocation does **one operation on one file**: `create-namespace` applies a `domain.yaml`, `create-table` applies a single table YAML (`table.yaml`, `table_*.yaml`, any name). Discovery and ordering (namespaces before tables) are owned by your platform repo's workflow. Both commands are idempotent, and `create-table` never creates a missing namespace.
 
+**Releases:** pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`, which tests the build and attaches the two shaded jars (`lakehouse-iceberg-*.jar` and `lakehouse-iceberg-gcp-*.jar`) to a GitHub Release. Put both on the classpath and run `x.ruiz.playground.data.engineering.lakehouse.iceberg.LakehouseCli`; pin the tag in your pipeline.
+
 | Flag | Env fallback | Required | Notes |
 | :--- | :--- | :--- | :--- |
 | `create-namespace` \| `create-table` | — | Yes | First argument |
@@ -275,6 +277,7 @@ mvn test -pl lakehouse-iceberg-gcp -am \
 
 | Date | Change | Scope / Details |
 | :--- | :--- | :--- |
+| `2026-12-11` | **Tagged releases of the CLI jars** | Added `.github/workflows/release.yml`: a `vX.Y.Z` tag runs `mvn verify` and publishes the shaded `lakehouse-iceberg` and `lakehouse-iceberg-gcp` jars as GitHub Release assets for pipelines to pin. |
 | `2026-12-09` | **Pipeline CLI** | Added `LakehouseCli` in `lakehouse-iceberg` with single-operation `create-namespace` and `create-table` subcommands (flags/env/props config, CI exit codes); ordering is left to the calling workflow; `Main` delegates to it; `Spec 09`. |
 | `2026-12-09` | **`domain.yaml` namespace parsing** | Replaced `namespace.yaml` with `domain.yaml` in `NamespaceManager` (`createNamespace(CatalogModel, Path)` / `namespaceExists(CatalogModel, Path)`); `domain` maps to the namespace name, `CatalogModel` comes from the pipeline, and extra domain metadata keys are ignored (breaking); `Spec 08`. |
 | `2026-12-07` | **Required descriptions** | Table and column `description` are now mandatory and enforced in `TableModel`/`ColumnModel`; the description-less constructors are removed (breaking); `Spec 07`. |
